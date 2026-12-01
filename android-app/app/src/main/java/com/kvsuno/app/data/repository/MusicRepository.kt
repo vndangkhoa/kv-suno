@@ -144,7 +144,7 @@ class MusicRepository(
         sortBy: String = "hot",
         creator: String = "all",
         vnOnly: Boolean = false,
-        limit: Int = 80
+        limit: Int = 200
     ): Result<List<Track>> = withContext(Dispatchers.IO) {
         val key = "chart_${sortBy.lowercase()}_vn_$vnOnly"
         try {

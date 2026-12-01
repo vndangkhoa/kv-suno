@@ -99,6 +99,7 @@ import com.kvsuno.app.player.PlayerManager
 import com.kvsuno.app.ui.adaptive.LocalWindowState
 import com.kvsuno.app.ui.components.KvSunoBrandMark
 import com.kvsuno.app.ui.components.LyricsSheet
+import com.kvsuno.app.ui.components.SunoEmbedPlayerHost
 import com.kvsuno.app.ui.components.TrackListItem
 import com.kvsuno.app.ui.components.YtmIcons
 import com.kvsuno.app.ui.components.formatCompactNumber
@@ -160,11 +161,14 @@ fun FullPlayerScreen(
     val downloadedIds by PlayerManager.downloadedTrackIds.collectAsState()
     val downloadProgress by PlayerManager.downloadProgress.collectAsState()
     val lastLoadLatencyMs by PlayerManager.lastLoadLatencyMs.collectAsState()
+    val isPlayingOfflineFile by PlayerManager.isPlayingOfflineFile.collectAsState()
     val studioTags by musicRepo.studioTags.collectAsState()
 
     val activeTrack = track ?: return
 
-    var isVisualizerMode by remember { mutableStateOf(false) }
+    var stageMode by remember(activeTrack.id, isPlayingOfflineFile) {
+        mutableIntStateOf(if (isPlayingOfflineFile) 1 else 0) // 0=Official Embed Player, 1=Cover Art, 2=Visualizer
+    }
     var selectedDockTab by remember { mutableIntStateOf(1) } // 0=Up Next, 1=Lyrics, 2=DNA & Related
     var showCompactBottomSheet by remember { mutableStateOf(false) }
     var showLyricsModalSheet by remember { mutableStateOf(false) }
@@ -280,8 +284,9 @@ fun FullPlayerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         PlayerTopHeader(
-                            isVisualizerMode = isVisualizerMode,
-                            onToggleVisualizer = { isVisualizerMode = it },
+                            stageMode = stageMode,
+                            hasOnlineEmbed = !isPlayingOfflineFile,
+                            onSelectStageMode = { stageMode = it },
                             onCollapse = onCollapse,
                             showMenu = showOverflowMenu,
                             onDismissMenu = { showOverflowMenu = false },
@@ -302,12 +307,15 @@ fun FullPlayerScreen(
                             PlayerVisualStage(
                                 track = activeTrack,
                                 isPlaying = isPlaying,
-                                isVisualizerMode = isVisualizerMode,
+                                stageMode = stageMode,
+                                isPlayingOfflineFile = isPlayingOfflineFile,
                                 waveformBars = waveformBars,
                                 loadLatencyMs = lastLoadLatencyMs,
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                modifier = if (stageMode == 0 && !isPlayingOfflineFile) {
+                                    Modifier.fillMaxWidth().fillMaxHeight()
+                                } else {
+                                    Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                }
                             )
                         }
                     }
@@ -348,19 +356,25 @@ fun FullPlayerScreen(
                                 onNavigateStudio()
                             }
                         )
-                        PlayerSeekBar(
-                            sliderValue = sliderValue,
-                            displayedPosMs = displayedPosMs,
-                            totalDurationMs = totalDurationMs,
-                            onValueChange = {
-                                isSeeking = true
-                                seekSliderFraction = it
-                            },
-                            onValueChangeFinished = {
-                                isSeeking = false
-                                PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
-                            }
-                        )
+                        if (isPlayingOfflineFile) {
+                            PlayerSeekBar(
+                                sliderValue = sliderValue,
+                                displayedPosMs = displayedPosMs,
+                                totalDurationMs = totalDurationMs,
+                                onValueChange = {
+                                    isSeeking = true
+                                    seekSliderFraction = it
+                                },
+                                onValueChangeFinished = {
+                                    isSeeking = false
+                                    PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
+                                }
+                            )
+                        } else {
+                            EmbedStatusBanner(
+                                onOpenEmbed = { stageMode = 0 }
+                            )
+                        }
                         PlayerTransportRow(
                             isPlaying = isPlaying,
                             isShuffle = isShuffle,
@@ -421,8 +435,9 @@ fun FullPlayerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         PlayerTopHeader(
-                            isVisualizerMode = isVisualizerMode,
-                            onToggleVisualizer = { isVisualizerMode = it },
+                            stageMode = stageMode,
+                            hasOnlineEmbed = !isPlayingOfflineFile,
+                            onSelectStageMode = { stageMode = it },
                             onCollapse = onCollapse,
                             showMenu = showOverflowMenu,
                             onDismissMenu = { showOverflowMenu = false },
@@ -437,13 +452,18 @@ fun FullPlayerScreen(
                         PlayerVisualStage(
                             track = activeTrack,
                             isPlaying = isPlaying,
-                            isVisualizerMode = isVisualizerMode,
+                            stageMode = stageMode,
+                            isPlayingOfflineFile = isPlayingOfflineFile,
                             waveformBars = waveformBars,
                             loadLatencyMs = lastLoadLatencyMs,
-                            modifier = Modifier
-                                .sizeIn(maxWidth = 260.dp, maxHeight = 260.dp)
-                                .fillMaxWidth(0.78f)
-                                .aspectRatio(1f)
+                            modifier = if (stageMode == 0 && !isPlayingOfflineFile) {
+                                Modifier.fillMaxWidth().height(230.dp)
+                            } else {
+                                Modifier
+                                    .sizeIn(maxWidth = 260.dp, maxHeight = 260.dp)
+                                    .fillMaxWidth(0.78f)
+                                    .aspectRatio(1f)
+                            }
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         TrackMetaHeaderRow(
@@ -475,19 +495,25 @@ fun FullPlayerScreen(
                             onSleepTimer = { showSleepTimerDialog = true }
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        PlayerSeekBar(
-                            sliderValue = sliderValue,
-                            displayedPosMs = displayedPosMs,
-                            totalDurationMs = totalDurationMs,
-                            onValueChange = {
-                                isSeeking = true
-                                seekSliderFraction = it
-                            },
-                            onValueChangeFinished = {
-                                isSeeking = false
-                                PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
-                            }
-                        )
+                        if (isPlayingOfflineFile) {
+                            PlayerSeekBar(
+                                sliderValue = sliderValue,
+                                displayedPosMs = displayedPosMs,
+                                totalDurationMs = totalDurationMs,
+                                onValueChange = {
+                                    isSeeking = true
+                                    seekSliderFraction = it
+                                },
+                                onValueChangeFinished = {
+                                    isSeeking = false
+                                    PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
+                                }
+                            )
+                        } else {
+                            EmbedStatusBanner(
+                                onOpenEmbed = { stageMode = 0 }
+                            )
+                        }
                         PlayerTransportRow(
                             isPlaying = isPlaying,
                             isShuffle = isShuffle,
@@ -546,8 +572,9 @@ fun FullPlayerScreen(
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
                     PlayerTopHeader(
-                        isVisualizerMode = isVisualizerMode,
-                        onToggleVisualizer = { isVisualizerMode = it },
+                        stageMode = stageMode,
+                        hasOnlineEmbed = !isPlayingOfflineFile,
+                        onSelectStageMode = { stageMode = it },
                         onCollapse = onCollapse,
                         showMenu = showOverflowMenu,
                         onDismissMenu = { showOverflowMenu = false },
@@ -566,10 +593,15 @@ fun FullPlayerScreen(
                         PlayerVisualStage(
                             track = activeTrack,
                             isPlaying = isPlaying,
-                            isVisualizerMode = isVisualizerMode,
+                            stageMode = stageMode,
+                            isPlayingOfflineFile = isPlayingOfflineFile,
                             waveformBars = waveformBars,
                             loadLatencyMs = lastLoadLatencyMs,
-                            modifier = Modifier.size(164.dp)
+                            modifier = if (stageMode == 0 && !isPlayingOfflineFile) {
+                                Modifier.width(240.dp).height(195.dp)
+                            } else {
+                                Modifier.size(164.dp)
+                            }
                         )
                         Spacer(modifier = Modifier.width(18.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -602,19 +634,25 @@ fun FullPlayerScreen(
                                 onSleepTimer = { showSleepTimerDialog = true }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            PlayerSeekBar(
-                                sliderValue = sliderValue,
-                                displayedPosMs = displayedPosMs,
-                                totalDurationMs = totalDurationMs,
-                                onValueChange = {
-                                    isSeeking = true
-                                    seekSliderFraction = it
-                                },
-                                onValueChangeFinished = {
-                                    isSeeking = false
-                                    PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
-                                }
-                            )
+                            if (isPlayingOfflineFile) {
+                                PlayerSeekBar(
+                                    sliderValue = sliderValue,
+                                    displayedPosMs = displayedPosMs,
+                                    totalDurationMs = totalDurationMs,
+                                    onValueChange = {
+                                        isSeeking = true
+                                        seekSliderFraction = it
+                                    },
+                                    onValueChangeFinished = {
+                                        isSeeking = false
+                                        PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
+                                    }
+                                )
+                            } else {
+                                EmbedStatusBanner(
+                                    onOpenEmbed = { stageMode = 0 }
+                                )
+                            }
                             PlayerTransportRow(
                                 isPlaying = isPlaying,
                                 isShuffle = isShuffle,
@@ -666,8 +704,9 @@ fun FullPlayerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     PlayerTopHeader(
-                        isVisualizerMode = isVisualizerMode,
-                        onToggleVisualizer = { isVisualizerMode = it },
+                        stageMode = stageMode,
+                        hasOnlineEmbed = !isPlayingOfflineFile,
+                        onSelectStageMode = { stageMode = it },
                         onCollapse = onCollapse,
                         showMenu = showOverflowMenu,
                         onDismissMenu = { showOverflowMenu = false },
@@ -691,13 +730,20 @@ fun FullPlayerScreen(
                         PlayerVisualStage(
                             track = activeTrack,
                             isPlaying = isPlaying,
-                            isVisualizerMode = isVisualizerMode,
+                            stageMode = stageMode,
+                            isPlayingOfflineFile = isPlayingOfflineFile,
                             waveformBars = waveformBars,
                             loadLatencyMs = lastLoadLatencyMs,
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                .sizeIn(maxWidth = 340.dp, maxHeight = 340.dp)
+                            modifier = if (stageMode == 0 && !isPlayingOfflineFile) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 210.dp, max = 300.dp)
+                            } else {
+                                Modifier
+                                    .fillMaxHeight()
+                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                                    .sizeIn(maxWidth = 340.dp, maxHeight = 340.dp)
+                            }
                         )
                     }
 
@@ -739,19 +785,25 @@ fun FullPlayerScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    PlayerSeekBar(
-                        sliderValue = sliderValue,
-                        displayedPosMs = displayedPosMs,
-                        totalDurationMs = totalDurationMs,
-                        onValueChange = {
-                            isSeeking = true
-                            seekSliderFraction = it
-                        },
-                        onValueChangeFinished = {
-                            isSeeking = false
-                            PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
-                        }
-                    )
+                    if (isPlayingOfflineFile) {
+                        PlayerSeekBar(
+                            sliderValue = sliderValue,
+                            displayedPosMs = displayedPosMs,
+                            totalDurationMs = totalDurationMs,
+                            onValueChange = {
+                                isSeeking = true
+                                seekSliderFraction = it
+                            },
+                            onValueChangeFinished = {
+                                isSeeking = false
+                                PlayerManager.seekTo((seekSliderFraction * totalDurationMs).toLong())
+                            }
+                        )
+                    } else {
+                        EmbedStatusBanner(
+                            onOpenEmbed = { stageMode = 0 }
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(4.dp))
 
@@ -923,9 +975,36 @@ fun FullPlayerScreen(
 }
 
 @Composable
+private fun EmbedStatusBanner(
+    onOpenEmbed: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = SunoEmeraldMuted,
+        border = BorderStroke(1.dp, SunoEmerald.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clickable(onClick = onOpenEmbed)
+    ) {
+        Text(
+            text = "Official Suno Embed Player — Use Play / Seek controls above",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = SunoEmerald,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+        )
+    }
+}
+
+@Composable
 private fun PlayerTopHeader(
-    isVisualizerMode: Boolean,
-    onToggleVisualizer: (Boolean) -> Unit,
+    stageMode: Int,
+    hasOnlineEmbed: Boolean,
+    onSelectStageMode: (Int) -> Unit,
     onCollapse: () -> Unit,
     showMenu: Boolean,
     onDismissMenu: () -> Unit,
@@ -951,21 +1030,26 @@ private fun PlayerTopHeader(
             )
         }
 
-        // Song | Visualizer Emerald Capsule Toggle
+        // Player | Cover | Visualizer Emerald Capsule Toggle
+        val modes = if (hasOnlineEmbed) {
+            listOf(0 to "Player", 1 to "Cover", 2 to "Visualizer")
+        } else {
+            listOf(1 to "Song", 2 to "Visualizer")
+        }
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = SunoTinted,
             border = BorderStroke(1.dp, SunoWhite10)
         ) {
             Row(modifier = Modifier.padding(3.dp)) {
-                listOf(false to "Song", true to "Visualizer").forEach { (viz, label) ->
-                    val active = isVisualizerMode == viz
+                modes.forEach { (mode, label) ->
+                    val active = stageMode == mode
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(17.dp))
                             .background(if (active) SunoEmerald else Color.Transparent)
-                            .clickable { onToggleVisualizer(viz) }
-                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                            .clickable { onSelectStageMode(mode) }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1029,13 +1113,16 @@ private fun PlayerTopHeader(
 private fun PlayerVisualStage(
     track: Track,
     isPlaying: Boolean,
-    isVisualizerMode: Boolean,
+    stageMode: Int,
+    isPlayingOfflineFile: Boolean,
     waveformBars: List<Float>,
     loadLatencyMs: Long?,
     modifier: Modifier = Modifier
 ) {
+    val showEmbed = stageMode == 0 && !isPlayingOfflineFile
+    val isVisualizerMode = stageMode == 2
     val scale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.94f,
+        targetValue = if (isPlaying || showEmbed) 1.0f else 0.94f,
         animationSpec = tween(durationMillis = 300),
         label = "artworkPlayScale"
     )
@@ -1060,7 +1147,13 @@ private fun PlayerVisualStage(
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF0A110D))
     ) {
-        if (!isVisualizerMode) {
+        if (showEmbed) {
+            SunoEmbedPlayerHost(
+                trackId = track.id,
+                isForegroundHost = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (!isVisualizerMode) {
             AsyncImage(
                 model = track.coverUrl,
                 contentDescription = track.title,
@@ -1122,30 +1215,32 @@ private fun PlayerVisualStage(
             }
         }
 
-        // Top-left SUNO AI HD Badge
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = SunoPureBlack.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, SunoEmerald.copy(alpha = 0.45f)),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(10.dp)
-        ) {
-            val badge = buildString {
-                append("SUNO AI")
-                if (track.modelName.isNotBlank()) append(" • ${track.modelName}")
-                append(" • HD")
-                if (loadLatencyMs != null && loadLatencyMs in 1L..5000L) {
-                    append(" (${loadLatencyMs}ms)")
+        // Top-left SUNO AI HD Badge (shown over Cover / Visualizer modes)
+        if (!showEmbed) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = SunoPureBlack.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, SunoEmerald.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+            ) {
+                val badge = buildString {
+                    append("SUNO AI")
+                    if (track.modelName.isNotBlank()) append(" • ${track.modelName}")
+                    append(" • HD")
+                    if (loadLatencyMs != null && loadLatencyMs in 1L..5000L) {
+                        append(" (${loadLatencyMs}ms)")
+                    }
                 }
+                Text(
+                    text = badge,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SunoEmerald,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
-            Text(
-                text = badge,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = SunoEmerald,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
         }
     }
 }

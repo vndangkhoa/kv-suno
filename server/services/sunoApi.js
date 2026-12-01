@@ -10,35 +10,49 @@ const cache = new Map();
 const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours
 
 const TOP_8_CREATORS = [
-  'futurescall',
   'muzikvn',
+  'that_toan_ton508',
+  'nuvietaimusic',
   'daoxudeo',
-  'aimusiccreater',
-  'saigonmusic',
   'phamphungoc',
-  'neomusiccafe',
-  'vietmusic'
+  'saigonmusic',
+  'futurescall',
+  'duybolero'
 ];
 
 const CHART_CREATORS = [
-  'futurescall',
   'muzikvn',
+  'that_toan_ton508',
+  'nuvietaimusic',
   'daoxudeo',
-  'aimusiccreater',
-  'saigonmusic',
   'phamphungoc',
+  'saigonmusic',
+  'futurescall',
+  'duybolero',
+  'rawenergy068',
+  'thichhoangphap',
+  'threetn',
+  'photorealisticcodec1927',
   'neomusiccafe',
   'vietmusic',
-  'rawenergy068',
-  'luinight'
+  'nhacxua',
+  'sambaguitarstrings724'
+];
+
+const SEED_VN_PLAYLISTS = [
+  '8310f9f7-b48b-49e6-8846-c7b9dd1b12a6', // nhạc việt by @threetn
+  '145636b2-8596-4e86-b2ab-5d1e6ba5a496', // nhạc việt by @sambaguitarstrings724
+  '21d4e4cf-5ed6-40ab-8bb2-c24d92eaf0a1', // Vietnamese by @teremisu
+  '7c2e0b51-24ff-42d4-bb66-6415f9ff4db0', // Vietnamese by @rawenergy068
+  '6c9c6933-725f-47dc-af2a-c2de52d6a36c'  // Nhạc bolero by @nvanthang393
 ];
 
 const CSV_PATH = path.resolve(__dirname, '../../vietnamese-suno-creators.csv');
 const SNAPSHOT_PATH = path.resolve(__dirname, '../../.cache/suno-rankings-snapshot.json');
 
-// Regex patterns for strictly identifying Vietnamese songs, lyrics, and genres (excludes French/Spanish shared accents like é/è/à)
-const VN_EXCLUSIVE_CHAR_REGEX = /[ạảãầấậẩẫăằắặẳẵẹẻẽềếệểễịỉĩọỏõồốộổỗơờớợởỡụủũưừứựửữỳỵỷỹđ]/i;
-const VN_STYLE_REGEX = /\b(v-?pop|vietnam|vietnamese|nhạc\s*việt|bolero|vinahouse|vina\s*house|trữ\s*tình|nhạc\s*trẻ|nhạc\s*vàng|dân\s*ca|quê\s*hương|đàn\s*tranh|sáo\s*trúc|đàn\s*bầu|đàn\s*nhị|xẩm|cải\s*lương|rap\s*việt|lofi\s*việt|sài\s*gòn|hà\s*nội|đà\s*lạt|sapa|miền\s*tây|nam\s*bộ|bắc\s*bộ)\b/i;
+// Regex patterns for strictly identifying Vietnamese songs, lyrics, and genres (excludes Portuguese shared accents like ã/õ)
+const VN_EXCLUSIVE_CHAR_REGEX = /[ạảầấậẩẫăằắặẳẵẹẻẽềếệểễịỉĩọỏồốộổỗơờớợởỡụủũưừứựửữỳýỵỷỹđ]/i;
+const VN_STYLE_REGEX = /\b(v-?pop|vietnam|vietnamese|nhạc\s*việt|bolero|vinahouse|vina\s*house|trữ\s*tình|nhạc\s*trẻ|nhạc\s*vàng|dân\s*ca|quê\s*hương|đàn\s*tranh|sáo\s*trúc|đàn\s*bầu|đàn\s*nhị|xẩm|cải\s*lương|quan\s*họ|chầu\s*văn|nhạc\s*xưa|nhạc\s*sầu|nhạc\s*chill|nhạc\s*chế|nhạc\s*đỏ|nhạc\s*trịnh|indie\s*việt|ballad\s*việt|acoustic\s*việt|nhạc\s*phim\s*việt|rap\s*việt|lofi\s*việt|sài\s*gòn|hà\s*nội|đà\s*lạt|sapa|miền\s*tây|nam\s*bộ|bắc\s*bộ)\b/i;
 const VN_LYRIC_PHRASE_REGEX = /\b(tình\s*yêu|thương\s*nhớ|nỗi\s*buồn|cơn\s*mưa|đêm\s*khuya|người\s*thương|cuộc\s*đời|mùa\s*thu|nắng\s*chiều|khúc\s*ca|bài\s*hát|tiếng\s*đàn|giấc\s*mơ|kỷ\s*niệm|cô\s*đơn|hạnh\s*phúc)\b/i;
 
 let cachedCsvCreators = null;
@@ -184,7 +198,7 @@ function saveCacheSnapshot(meta = {}) {
             play_count: p.play_count,
             num_total_results: p.num_total_results
           })),
-          clips: (entry.data.clips || []).slice(0, 25)
+          clips: (entry.data.clips || []).slice(0, 60)
         };
       }
     }
@@ -589,6 +603,8 @@ export async function getClipInfo(songId) {
     id: songId,
     title: `Suno Track ${songId.slice(0, 8)}`,
     audio_url: `/api/suno-audio-proxy?input=${songId}`,
+    embed_url: `https://suno.com/embed/${songId}`,
+    song_url: `https://suno.com/song/${songId}`,
     image_url: `https://cdn1.suno.ai/image_${songId}.png`,
     tags: 'AI generated music, Suno Studio',
     metadata: {
@@ -645,6 +661,8 @@ function formatClip(clip) {
     title: (clip.title || 'Untitled Track').trim(),
     display_name: clip.display_name || 'Suno Artist',
     audio_url: `/api/suno-audio-proxy?input=${id}`,
+    embed_url: id ? `https://suno.com/embed/${id}` : '',
+    song_url: id ? `https://suno.com/song/${id}` : '',
     image_url: clip.image_url || (id ? `https://cdn1.suno.ai/image_${id}.png` : ''),
     tags: rawMetadata.tags || clip.tags || '',
     play_count: clip.play_count || 0,
@@ -754,6 +772,8 @@ function buildFallbackTopSongs(csvCreator, idxOffset = 0) {
       handle: csvCreator.username,
       display_name: csvCreator.display_name,
       audio_url: `/api/suno-audio-proxy?input=${seed.id}`,
+      embed_url: `https://suno.com/embed/${seed.id}`,
+      song_url: `https://suno.com/song/${seed.id}`,
       image_url: seed.image_url,
       play_count: playCount,
       upvote_count: upvoteCount,
@@ -886,8 +906,8 @@ export async function crawlVietnameseHotCreators({ extraHandles = [], playlistId
     console.warn('[Crawler] Discover feed scan warning:', err.message);
   }
 
-  // 2. Scan Vietnamese playlists from existing cached creators + any explicit playlistIds
-  const playlistsToScan = new Set(playlistIds.filter(Boolean));
+  // 2. Scan Vietnamese playlists from existing cached creators, seed VN playlists, + any explicit playlistIds
+  const playlistsToScan = new Set([...SEED_VN_PLAYLISTS, ...playlistIds.filter(Boolean)]);
   for (const [key, entry] of cache.entries()) {
     if (!key.startsWith('profile:') || !entry?.data || entry.data._isFallback) continue;
     for (const pl of entry.data.playlists || []) {
@@ -899,26 +919,29 @@ export async function crawlVietnameseHotCreators({ extraHandles = [], playlistId
     }
   }
 
-  for (const plId of Array.from(playlistsToScan).slice(0, 15)) {
-    const plClips = await fetchPlaylistClips(plId, 1);
-    for (const clip of plClips) {
-      const clipHandle = String(clip.handle || '').replace(/^@/, '').trim().toLowerCase();
-      if (!clipHandle) continue;
+  for (const plId of Array.from(playlistsToScan).slice(0, 30)) {
+    for (const plPage of [1, 2]) {
+      const plClips = await fetchPlaylistClips(plId, plPage);
+      if (!plClips || plClips.length === 0) break;
+      for (const clip of plClips) {
+        const clipHandle = String(clip.handle || '').replace(/^@/, '').trim().toLowerCase();
+        if (!clipHandle) continue;
 
-      // Merge Vietnamese playlist clips into the owner's cached profile so their Vietnamese hits surface
-      const ownerCacheKey = `profile:${clipHandle}:p1`;
-      if (cache.has(ownerCacheKey)) {
-        const ownerEntry = cache.get(ownerCacheKey);
-        if (ownerEntry?.data && Array.isArray(ownerEntry.data.clips)) {
-          const existingIds = new Set(ownerEntry.data.clips.map(c => String(c.id).toLowerCase()));
-          if (!existingIds.has(String(clip.id).toLowerCase())) {
-            ownerEntry.data.clips.push(clip);
+        // Merge Vietnamese playlist clips into the owner's cached profile so their Vietnamese hits surface
+        const ownerCacheKey = `profile:${clipHandle}:p1`;
+        if (cache.has(ownerCacheKey)) {
+          const ownerEntry = cache.get(ownerCacheKey);
+          if (ownerEntry?.data && Array.isArray(ownerEntry.data.clips)) {
+            const existingIds = new Set(ownerEntry.data.clips.map(c => String(c.id).toLowerCase()));
+            if (!existingIds.has(String(clip.id).toLowerCase())) {
+              ownerEntry.data.clips.push(clip);
+            }
           }
         }
-      }
 
-      if (!knownMap.has(clipHandle) && isVietnameseHotHit(clip, { minPlays: 100, minUpvotes: 4 })) {
-        candidateHandles.add(clipHandle);
+        if (!knownMap.has(clipHandle) && isVietnameseHotHit(clip, { minPlays: 80, minUpvotes: 3 })) {
+          candidateHandles.add(clipHandle);
+        }
       }
     }
   }
@@ -928,14 +951,15 @@ export async function crawlVietnameseHotCreators({ extraHandles = [], playlistId
     if (knownMap.has(handle)) continue;
     try {
       const profile = await getProfile(handle, 1, true);
-      if (!profile || profile._isFallback || !Array.isArray(profile.clips)) continue;
+      if (!profile || profile._isFallback || !Array.isArray(profile.clips) || profile.clips.length === 0) continue;
 
       const vnHotClips = profile.clips.filter(c =>
         isVietnameseHotHit(c, { minPlays: 100, minUpvotes: 4, minHotScore: 200 })
       );
       const vnClips = profile.clips.filter(c => isVietnameseSong(c));
+      const vnRatio = vnClips.length / Math.max(1, profile.clips.length);
 
-      if (vnHotClips.length >= 2 || vnClips.length >= 3) {
+      if (vnHotClips.length >= 3 || (vnClips.length >= 3 && vnRatio >= 0.3)) {
         const bestClips = vnHotClips.length > 0 ? vnHotClips : vnClips;
         const maxClipPlays = Math.max(0, ...bestClips.map(c => Number(c.play_count) || 0));
         const totalProfilePlays = Math.max(
@@ -1028,6 +1052,37 @@ export async function refreshAllRankings({ force = true, extraHandles = [], play
       }
     }
 
+    // 1B. Fetch pages 2 & 3 for top 20 high-volume creators to dramatically expand Vietnamese song depth
+    const topCreatorsForMultiPage = [...csvCreators]
+      .sort((a, b) => (b.tracks_count || 0) - (a.tracks_count || 0))
+      .slice(0, 20);
+    for (let i = 0; i < topCreatorsForMultiPage.length; i += BATCH_SIZE) {
+      const batch = topCreatorsForMultiPage.slice(i, i + BATCH_SIZE);
+      await Promise.allSettled(
+        batch.map(async c => {
+          const p1Key = `profile:${c.username.toLowerCase()}:p1`;
+          const p1Entry = cache.get(p1Key);
+          if (!p1Entry?.data || p1Entry.data._isFallback) return;
+          const seenIds = new Set((p1Entry.data.clips || []).map(cl => String(cl.id).toLowerCase()));
+          for (const pg of [2, 3]) {
+            const pgData = await getProfile(c.username, pg, force);
+            if (!pgData || pgData._isFallback || !Array.isArray(pgData.clips) || pgData.clips.length === 0) break;
+            for (const clip of pgData.clips) {
+              const cid = String(clip.id || '').toLowerCase();
+              if (cid && !seenIds.has(cid)) {
+                seenIds.add(cid);
+                p1Entry.data.clips.push(clip);
+              }
+            }
+          }
+          p1Entry.data.clips.sort((a, b) => (b.play_count || 0) - (a.play_count || 0));
+        })
+      );
+      if (i + BATCH_SIZE < topCreatorsForMultiPage.length) {
+        await sleep(250);
+      }
+    }
+
     // 2. Crawl Vietnamese playlists & Discover feed for new creators and hidden Vietnamese playlist hits
     const { creators: mergedCreators, newlyDiscovered } = await crawlVietnameseHotCreators({
       extraHandles,
@@ -1043,7 +1098,7 @@ export async function refreshAllRankings({ force = true, extraHandles = [], play
 
     // 3. Recompute live rankings and songs chart
     const rankingResult = await getCreatorsRanking('hot');
-    const chartResult = await getSongsChart({ sortBy: 'hot', limit: 200 });
+    const chartResult = await getSongsChart({ sortBy: 'hot', limit: 350 });
 
     // 4. Persist updated live metrics back to vietnamese-suno-creators.csv & disk snapshot
     saveCsvCreators(rankingResult.creators);
@@ -1250,13 +1305,13 @@ export async function getCreatorsRanking(sortBy = 'hot', { forceRefresh = false 
 export async function getSongsChart({
   sortBy = 'hot',
   creator = 'all',
-  limit = 60,
+  limit = 150,
   vnOnly = false,
   forceRefresh = false
 } = {}) {
   const normalizedSort = ['hot', 'plays', 'upvotes'].includes(sortBy) ? sortBy : 'hot';
   const cleanCreator = String(creator || 'all').replace(/^@/, '').trim().toLowerCase();
-  const maxItems = Math.max(1, Math.min(250, Number(limit) || 60));
+  const maxItems = Math.max(1, Math.min(500, Number(limit) || 150));
 
   // Ensure at least the top chart creators have page-1 clips loaded in cache
   const missingChartCreators = CHART_CREATORS.filter(u => {
@@ -1362,11 +1417,13 @@ export async function getSongsChart({
 
   const total_songs = allSongs.length;
   const total_plays = allSongs.reduce((sum, s) => sum + (s.play_count || 0), 0);
+  const vietnamese_songs_count = allSongs.filter(s => s.is_vietnamese).length;
   const vietnamese_hot_hits_count = allSongs.filter(s => s.is_vn_hot_hit).length;
 
   return {
     total_songs,
     total_plays,
+    vietnamese_songs_count,
     vietnamese_hot_hits_count,
     creators_count: csvCreators.length || 32,
     sort_by: normalizedSort,

@@ -27,6 +27,7 @@ import com.kvsuno.app.data.api.DirectSunoClient
 import com.kvsuno.app.data.api.RetrofitClient
 import com.kvsuno.app.data.download.OfflineDownloadManager
 import com.kvsuno.app.data.model.Track
+import com.kvsuno.app.ui.components.SunoEmbedWebViewPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,6 +101,15 @@ object PlayerManager {
 
     private val _lastLoadSource = MutableStateFlow<String?>(null)
     val lastLoadSource: StateFlow<String?> = _lastLoadSource
+
+    private val _isPlayingOfflineFile = MutableStateFlow(false)
+    val isPlayingOfflineFile: StateFlow<Boolean> = _isPlayingOfflineFile
+
+    private val _embedTrackId = MutableStateFlow<String?>(null)
+    val embedTrackId: StateFlow<String?> = _embedTrackId
+
+    private val _expandPlayerSignal = MutableStateFlow(0L)
+    val expandPlayerSignal: StateFlow<Long> = _expandPlayerSignal
 
     val downloadedTracks: StateFlow<List<Track>> get() = OfflineDownloadManager.downloadedTracks
     val downloadedTrackIds: StateFlow<Set<String>> get() = OfflineDownloadManager.downloadedTrackIds
@@ -238,9 +248,12 @@ object PlayerManager {
             }
         }
 
-        // 1. Offline local file playback (< 30ms, zero network)
+        // 1. Offline local file playback via ExoPlayer (< 30ms, zero network)
         val offlineFile = OfflineDownloadManager.getOfflineFile(track.id)
         if (offlineFile != null) {
+            _isPlayingOfflineFile.value = true
+            _embedTrackId.value = null
+            SunoEmbedWebViewPool.stopAndClear()
             startMediaItem(
                 track = track,
                 streamUrl = Uri.fromFile(offlineFile).toString(),
@@ -248,22 +261,21 @@ object PlayerManager {
                 usedDirectCdn = false,
                 cacheKey = null
             )
-            prefetchUpcoming(newQueue, _queueIndex.value)
             return
         }
 
-        // 2. Primary fast path: SimpleCache-backed Suno proxy stream (auto-failover to cdn1.suno.ai mp4)
-        AudioCacheManager.prioritizeTrack(track.id)
-        val serverStreamUrl = buildServerStreamUrl(track)
-        startMediaItem(
-            track = track,
-            streamUrl = serverStreamUrl,
-            mimeType = null,
-            usedDirectCdn = false,
-            cacheKey = AudioCacheManager.trackCacheKey(track.id)
-        )
-
-        prefetchUpcoming(newQueue, _queueIndex.value)
+        // 2. Online tracks use Suno's official embed player (suno.com/embed/<id>)
+        _isPlayingOfflineFile.value = false
+        _embedTrackId.value = track.id
+        _lastLoadSource.value = "SUNO_EMBED"
+        _currentPosition.value = 0L
+        _duration.value = (track.duration * 1000L).coerceAtLeast(0L)
+        _isPlaying.value = true
+        _expandPlayerSignal.value = SystemClock.elapsedRealtime()
+        runCatching {
+            exoPlayer?.stop()
+            exoPlayer?.clearMediaItems()
+        }
     }
 
     private fun prefetchUpcoming(queue: List<Track>, currentIndex: Int) {
@@ -347,6 +359,10 @@ object PlayerManager {
     }
 
     fun togglePlayPause() {
+        if (!_isPlayingOfflineFile.value && _embedTrackId.value != null) {
+            _expandPlayerSignal.value = SystemClock.elapsedRealtime()
+            return
+        }
         val player = exoPlayer ?: return
         if (player.isPlaying) {
             player.pause()
@@ -429,6 +445,9 @@ object PlayerManager {
         _queue.value = emptyList()
         _queueIndex.value = 0
         _isPlaying.value = false
+        _isPlayingOfflineFile.value = false
+        _embedTrackId.value = null
+        SunoEmbedWebViewPool.stopAndClear()
         try {
             exoPlayer?.stop()
             exoPlayer?.clearMediaItems()

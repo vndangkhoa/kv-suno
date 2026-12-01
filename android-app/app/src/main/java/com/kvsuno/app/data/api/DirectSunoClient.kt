@@ -166,7 +166,7 @@ object DirectSunoClient {
         }
     }
 
-    private val vnRegex = Regex("[ạảãầấậẩẫăằắặẳẵẹẻẽềếệểễịỉĩọỏõồốộổỗơờớợởỡụủũưừứựửữỳỵỷỹđ]", RegexOption.IGNORE_CASE)
+    private val vnRegex = Regex("[ạảầấậẩẫăằắặẳẵẹẻẽềếệểễịỉĩọỏồốộổỗơờớợởỡụủũưừứựửữỳýỵỷỹđ]", RegexOption.IGNORE_CASE)
     private fun isVietnameseText(text: String): Boolean {
         val lower = text.lowercase()
         return vnRegex.containsMatchIn(lower) ||

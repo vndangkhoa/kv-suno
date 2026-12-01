@@ -1204,7 +1204,7 @@ export async function refreshSongsChart() {
   initializeSeedData();
 
   const creatorParam = state.songCreator === 'all' ? '' : `&creator=${encodeURIComponent(state.songCreator)}`;
-  const chartData = await fetchJsonSafe(`/api/suno-songs-chart?sort=${encodeURIComponent(state.songSort)}${creatorParam}`);
+  const chartData = await fetchJsonSafe(`/api/suno-songs-chart?sort=${encodeURIComponent(state.songSort)}&limit=200${creatorParam}`);
   const rawSongs = Array.isArray(chartData)
     ? chartData
     : (chartData?.songs || chartData?.clips || chartData?.tracks || chartData?.chart || null);
@@ -1326,6 +1326,7 @@ function getSortedAndFilteredSongs() {
       const tagHaystack = `${song.title} ${song.metadata?.tags || ''} ${song.tags || ''}`.toLowerCase();
       const g = genreFilter.toLowerCase();
       if (g === 'v-pop' && !/v-pop|vietnamese|pop|nhạc việt/i.test(tagHaystack)) return false;
+      if (g === 'vietnamese' && !(song.is_vietnamese || /[ạảầấậẩẫăằắặẳẵẹẻẽềếệểễịỉĩọỏồốộổỗơờớợởỡụủũưừứựửữỳýỵỷỹđ]|v-?pop|vietnam|vietnamese|nhạc\s*việt|bolero|vinahouse|trữ\s*tình|nhạc\s*trẻ|quê\s*hương|sài\s*gòn|hà\s*nội|đà\s*lạt/i.test(`${song.title} ${song.metadata?.tags || ''} ${song.tags || ''} ${song.metadata?.prompt || ''}`))) return false;
       if (g === 'ballad' && !/ballad|bolero|trữ tình|acoustic|piano/i.test(tagHaystack)) return false;
       if (g === 'folk trap' && !/trap|folk|đàn tranh|xẩm|rap|808/i.test(tagHaystack)) return false;
       if (g === 'lo-fi' && !/lo-fi|lofi|chill|ambient|lounge/i.test(tagHaystack)) return false;
@@ -1792,6 +1793,7 @@ function renderSongsView(targetEl = null) {
 
   const genrePills = [
     { key: 'all', label: 'All' },
+    { key: 'vietnamese', label: '🇻🇳 Nhạc Việt' },
     { key: 'V-Pop', label: 'V-Pop' },
     { key: 'Ballad', label: 'Ballad' },
     { key: 'Folk Trap', label: 'Folk Trap' },

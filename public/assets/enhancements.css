@@ -4655,5 +4655,150 @@ body[data-zen-view="songs"] #kv-sp-liked-playlist-view {
   }
 }
 
+/* ==========================================================================
+   Official Suno Embed Player Floating Dock (#kv-suno-embed-dock)
+   ========================================================================== */
+#kv-suno-embed-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 98px;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  background: rgba(16, 18, 20, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(30, 215, 96, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+  z-index: 9990;
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+#kv-suno-embed-dock.open {
+  display: flex;
+}
+
+.kv-embed-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.kv-embed-dock-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.kv-embed-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--sp-green);
+  box-shadow: 0 0 8px rgba(30, 215, 96, 0.8);
+  flex-shrink: 0;
+}
+
+.kv-embed-dock-badge {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sp-green);
+  background: rgba(30, 215, 96, 0.14);
+  padding: 2px 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.kv-embed-dock-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kv-embed-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.kv-embed-dock-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d1d5db;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.kv-embed-dock-btn:hover {
+  background: rgba(30, 215, 96, 0.22);
+  color: #fff;
+}
+
+.kv-embed-dock-body {
+  width: 100%;
+  height: 185px;
+  background: #0b0d0e;
+  transition: height 0.2s ease;
+}
+
+#kv-suno-embed-dock.minimized .kv-embed-dock-body {
+  height: 0;
+  overflow: hidden;
+}
+
+#kv-suno-embed-dock.minimized .kv-embed-dock-header {
+  border-bottom: none;
+}
+
+#kv-suno-embed-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+@media (max-width: 1023px) {
+  #kv-suno-embed-dock {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+    z-index: 9997;
+  }
+
+  .kv-embed-dock-body {
+    height: 165px;
+  }
+
+  .kv-embed-dock-badge {
+    display: none;
+  }
+}
+
+
 
 

@@ -21,7 +21,7 @@ interface KVSunoApi {
     suspend fun getSongsChart(
         @Query("sort") sort: String = "hot",
         @Query("creator") creator: String = "all",
-        @Query("limit") limit: Int = 80,
+        @Query("limit") limit: Int = 200,
         @Query("vnOnly") vnOnly: Boolean = false
     ): Response<SunoSongsChartResponse>
 

@@ -407,6 +407,8 @@ class KvMusicPlayer {
     this.currentIndex = 0;
     this.isPlaying = false;
     this._wantPlaying = false;
+    this.useOfficialEmbed = true;
+    this.embedOpen = false;
     this.isShuffle = false;
     this.repeatMode = 'off';
     this.volume = parseFloat(localStorage.getItem('kv_player_vol') || '0.85');
@@ -422,7 +424,6 @@ class KvMusicPlayer {
     this._stallTimer = null;
 
     this.audio.volume = this.volume;
-    this.audio.src = `/api/suno-audio-proxy?input=${DEFAULT_TRACK.id}`;
 
     this.setupAudioListeners();
     this.setupMediaSession();
@@ -482,6 +483,7 @@ class KvMusicPlayer {
    * the next song starts with 0ms server latency.
    */
   preloadUpcomingTracks() {
+    if (this.useOfficialEmbed) return;
     if (!this.queue || this.queue.length <= 1) return;
     const candidates = [];
     const nextIdx1 = (this.currentIndex + 1) % this.queue.length;
@@ -629,12 +631,108 @@ class KvMusicPlayer {
     });
 
     this.audio.addEventListener('error', () => {
+      if (this.useOfficialEmbed) return;
       console.warn('[KvPlayer] Audio error:', this.audio.error);
       if (this._wantPlaying || this.isPlaying) {
         showToast('Stream unavailable, skipping to next track...');
         setTimeout(() => this.next(true), 800);
       }
     });
+  }
+
+  ensureEmbedDock() {
+    let dock = document.getElementById('kv-suno-embed-dock');
+    if (dock) return dock;
+
+    dock = document.createElement('section');
+    dock.id = 'kv-suno-embed-dock';
+    dock.className = 'kv-embed-dock';
+    dock.setAttribute('aria-label', 'Official Suno Embed Player');
+    dock.innerHTML = `
+      <div class="kv-embed-dock-header">
+        <div class="kv-embed-dock-brand">
+          <span class="kv-embed-live-dot"></span>
+          <span class="kv-embed-dock-badge">Suno Official Player</span>
+          <span id="kv-embed-dock-title" class="kv-embed-dock-title">Ready to play</span>
+        </div>
+        <div class="kv-embed-dock-actions">
+          <button type="button" id="kv-embed-prev-btn" class="kv-embed-dock-btn" title="Previous Track" aria-label="Previous">${SP_ICONS.prev}</button>
+          <button type="button" id="kv-embed-next-btn" class="kv-embed-dock-btn" title="Next Track" aria-label="Next">${SP_ICONS.next}</button>
+          <a id="kv-embed-ext-link" class="kv-embed-dock-btn" href="https://suno.com" target="_blank" rel="noreferrer" title="Open on Suno.com" aria-label="Open on Suno.com">${SP_ICONS.external}</a>
+          <button type="button" id="kv-embed-toggle-btn" class="kv-embed-dock-btn" title="Minimize / Expand Player" aria-label="Minimize or Expand">▾</button>
+          <button type="button" id="kv-embed-close-btn" class="kv-embed-dock-btn" title="Close Embed Drawer" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="kv-embed-dock-body">
+        <iframe
+          id="kv-suno-embed-frame"
+          title="Suno Official Player"
+          allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"
+          loading="eager"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+      </div>
+    `;
+
+    document.body.appendChild(dock);
+
+    dock.querySelector('#kv-embed-prev-btn')?.addEventListener('click', () => this.prev());
+    dock.querySelector('#kv-embed-next-btn')?.addEventListener('click', () => this.next(false));
+    dock.querySelector('#kv-embed-toggle-btn')?.addEventListener('click', () => this.toggleEmbedDock());
+    dock.querySelector('#kv-embed-close-btn')?.addEventListener('click', () => {
+      dock.classList.remove('open');
+      this.embedOpen = false;
+      this.isPlaying = false;
+      this.updatePlayStateUI(false);
+      this.updateActiveTrackInDOM();
+    });
+
+    return dock;
+  }
+
+  toggleEmbedDock(forceMinimize = null) {
+    const dock = this.ensureEmbedDock();
+    if (!dock.classList.contains('open')) {
+      dock.classList.add('open');
+      dock.classList.remove('minimized');
+      this.embedOpen = true;
+    } else {
+      const nextMin = forceMinimize !== null ? Boolean(forceMinimize) : !dock.classList.contains('minimized');
+      dock.classList.toggle('minimized', nextMin);
+    }
+    const btn = document.getElementById('kv-embed-toggle-btn');
+    if (btn) {
+      btn.textContent = dock.classList.contains('minimized') ? '▴' : '▾';
+    }
+  }
+
+  loadOfficialEmbed(track, openDock = true) {
+    if (!track || !track.id) return;
+    const dock = this.ensureEmbedDock();
+    const frame = document.getElementById('kv-suno-embed-frame');
+    const titleEl = document.getElementById('kv-embed-dock-title');
+    const extEl = document.getElementById('kv-embed-ext-link');
+
+    if (titleEl) {
+      titleEl.textContent = track.title || 'Suno Track';
+      titleEl.title = `${track.title || ''} — @${(track.handle || 'futurescall').replace(/^@/, '')}`;
+    }
+    if (extEl) {
+      extEl.href = `https://suno.com/song/${track.id}`;
+    }
+
+    if (frame && frame.dataset.trackId !== track.id) {
+      frame.dataset.trackId = track.id;
+      frame.src = `https://suno.com/embed/${encodeURIComponent(track.id)}`;
+    }
+
+    if (openDock) {
+      dock.classList.add('open');
+      dock.classList.remove('minimized');
+      this.embedOpen = true;
+      const btn = document.getElementById('kv-embed-toggle-btn');
+      if (btn) btn.textContent = '▾';
+    }
   }
 
   formatTime(secs) {
@@ -737,7 +835,9 @@ class KvMusicPlayer {
       this.updateLyricsContent(first);
       this.updateNowPlayingPane(first);
       updateCenterLyricsStage(first);
-      this.audio.src = `/api/suno-audio-proxy?input=${encodeURIComponent(first.id)}`;
+      if (!this.useOfficialEmbed) {
+        this.audio.src = `/api/suno-audio-proxy?input=${encodeURIComponent(first.id)}`;
+      }
     }
   }
 
@@ -804,32 +904,40 @@ class KvMusicPlayer {
       }
     }
 
-    if (this.currentTrack && this.currentTrack.id === norm.id && this.audio.src.includes(norm.id) && !isAutoAdvance) {
-      if (isExplicitToggle) {
+    if (this.currentTrack && this.currentTrack.id === norm.id && !isAutoAdvance) {
+      if (this.useOfficialEmbed) {
+        this.loadOfficialEmbed(norm, true);
+        this.isPlaying = true;
+        this.updatePlayStateUI(true);
+        this.updateActiveTrackInDOM();
+        return;
+      }
+      if (this.audio.src.includes(norm.id)) {
+        if (isExplicitToggle) {
+          if (this.audio.paused) {
+            this._wantPlaying = true;
+            this.ensureBackgroundAudioKeepAlive(true);
+            this.audio.play().catch(e => console.warn('[KvPlayer] play failed:', e));
+          } else {
+            this._wantPlaying = false;
+            this.ensureBackgroundAudioKeepAlive(false);
+            this.audio.pause();
+          }
+          return;
+        }
         if (this.audio.paused) {
           this._wantPlaying = true;
           this.ensureBackgroundAudioKeepAlive(true);
           this.audio.play().catch(e => console.warn('[KvPlayer] play failed:', e));
-        } else {
-          this._wantPlaying = false;
-          this.ensureBackgroundAudioKeepAlive(false);
-          this.audio.pause();
         }
         return;
       }
-      if (this.audio.paused) {
-        this._wantPlaying = true;
-        this.ensureBackgroundAudioKeepAlive(true);
-        this.audio.play().catch(e => console.warn('[KvPlayer] play failed:', e));
-      }
-      return;
     }
 
     this.currentTrack = norm;
     this._wantPlaying = true;
-    this.ensureBackgroundAudioKeepAlive(true);
 
-    // Update MediaSession metadata BEFORE starting audio so Android/iOS lock screens update immediately
+    // Update MediaSession metadata and UI
     this.updateMediaSession(norm);
     this.updateTrackInfoUI(norm);
     this.updateActiveTrackInDOM();
@@ -837,6 +945,17 @@ class KvMusicPlayer {
     this.updateNowPlayingPane(norm);
     updateCenterLyricsStage(norm);
 
+    if (this.useOfficialEmbed) {
+      this.isPlaying = true;
+      this.loadOfficialEmbed(norm, true);
+      this.updatePlayStateUI(true);
+      this.updateActiveTrackInDOM();
+      this.syncMediaSessionPlaybackState(true);
+      this.ensureFullClipMetadata(norm);
+      return;
+    }
+
+    this.ensureBackgroundAudioKeepAlive(true);
     const streamUrl = `/api/suno-audio-proxy?input=${encodeURIComponent(norm.id)}`;
     this.audio.src = streamUrl;
 
@@ -866,6 +985,15 @@ class KvMusicPlayer {
         return;
       }
       this.playTrack(DEFAULT_TRACK, [DEFAULT_TRACK], true);
+      return;
+    }
+
+    if (this.useOfficialEmbed) {
+      this.loadOfficialEmbed(this.currentTrack, true);
+      this.isPlaying = true;
+      this.updatePlayStateUI(true);
+      this.updateActiveTrackInDOM();
+      showToast(`Loaded "${this.currentTrack.title}" in Suno Player — press ▶ inside player to play`);
       return;
     }
 
@@ -1405,8 +1533,11 @@ class KvMusicPlayer {
       artistEl.href = `https://suno.com/@${handle}`;
     }
     if (downloadEl) {
-      downloadEl.href = `/api/suno-audio-proxy?input=${encodeURIComponent(track.id)}`;
-      downloadEl.setAttribute('download', `${(track.title || track.id).replace(/[^a-z0-9-_]/gi, '_')}.m4a`);
+      downloadEl.href = `https://suno.com/song/${track.id}`;
+      downloadEl.removeAttribute('download');
+      downloadEl.setAttribute('target', '_blank');
+      downloadEl.setAttribute('rel', 'noreferrer');
+      downloadEl.title = 'Open on Suno.com';
     }
 
     if (dnaWrap) {
@@ -1482,7 +1613,7 @@ let initialDiscoverActivated = false;
 const ZEN_MODE_LABELS = {
   songs: 'Hot & Most Played Songs',
   creators: 'Creators Leaderboard',
-  discover: 'All 32 Creators',
+  discover: 'All VN Creators',
   studio: 'Prompt Studio',
   wiki: 'Sound Wiki',
   liked: 'Liked Songs'
@@ -1498,7 +1629,7 @@ function buildHistoryLabel(mode, options = {}) {
   if (mode === 'discover') {
     if (options.creatorHandle) return `Discover (@${options.creatorHandle})`;
     if (options.discoverSub === 'showcase') return 'Featured Stream';
-    return 'All 32 Creators';
+    return 'All VN Creators';
   }
   if (mode === 'songs' && options.creator && options.creator !== 'all') {
     return `Songs (@${options.creator})`;
@@ -2224,7 +2355,7 @@ function mountSpotifyAppShell() {
         </button>
         <button type="button" class="kv-zen-sub-pill" data-discover-sub="creators" data-top-tab="discover-creators">
           ${SP_ICONS.browse}
-          <span>All 32 Community Creators</span>
+          <span>All Vietnamese Creators</span>
         </button>
         <button type="button" class="kv-zen-sub-pill" data-discover-sub="showcase" data-top-tab="discover-showcase">
           ${SP_ICONS.disc}
@@ -2281,7 +2412,7 @@ function mountSpotifyAppShell() {
           <button type="button" id="kv-sp-np-prev" class="kv-sp-circle-btn kv-sp-np-ctrl-btn" title="Previous Track" aria-label="Previous Track">${SP_ICONS.prev}</button>
           <button type="button" id="kv-sp-np-next" class="kv-sp-circle-btn kv-sp-np-ctrl-btn" title="Next Track" aria-label="Next Track">${SP_ICONS.next}</button>
           <button type="button" id="kv-sp-np-like" class="kv-player-like-btn" title="Save to Liked Songs">${SP_ICONS.heartOutline}</button>
-          <a id="kv-sp-np-download" class="kv-sp-circle-btn" href="/api/suno-audio-proxy?input=${track.id}" download="${track.id}.m4a" title="Download .m4a Audio">${SP_ICONS.download}</a>
+          <a id="kv-sp-np-download" class="kv-sp-circle-btn" href="https://suno.com/song/${track.id}" target="_blank" rel="noreferrer" title="Open on Suno.com">${SP_ICONS.external}</a>
         </div>
       </div>
 
@@ -2698,7 +2829,7 @@ function ensureShowcaseRichSections() {
     hubEl.innerHTML = `
       <div class="kv-hub-header">
         <div>
-          <h3 class="kv-hub-title">Explore All 32 Vietnamese Suno Channels</h3>
+          <h3 class="kv-hub-title">Explore All Vietnamese Suno Channels</h3>
           <p class="kv-hub-sub">Jump directly to any community creator to stream their full discography, style prompts & lyrics</p>
         </div>
       </div>

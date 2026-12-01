@@ -206,7 +206,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it; saveSuccess = false },
-                    label = { Text("Server URL (default https://suno.khoavo.myds.me)") },
+                    label = { Text("Server URL (default https://suno.khoavo.vndns.net)") },
                     singleLine = true,
                     colors = fieldColors,
                     shape = RoundedCornerShape(10.dp),
@@ -302,9 +302,9 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Fallback to studio-api.prod.suno.com & CDN", style = YtmTitle02)
+                        Text("Official Suno Embed & Offline Cache", style = YtmTitle02)
                         Text(
-                            text = "Uses your NAS FFmpeg AAC cache first and seamlessly fails over to cdn1.suno.ai if needed",
+                            text = "Online tracks stream via Suno's official embed player; offline downloads play natively in ExoPlayer",
                             style = YtmSubtitle01.copy(fontSize = 12.sp)
                         )
                     }

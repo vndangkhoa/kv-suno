@@ -28,7 +28,7 @@ object RetrofitClient {
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_DIRECT_FAILOVER = "direct_suno_failover"
     private const val KEY_PROXY_URL = "proxy_url"
-    const val DEFAULT_BASE_URL = "https://suno.khoavo.myds.me"
+    const val DEFAULT_BASE_URL = "https://suno.khoavo.vndns.net"
 
     private var prefs: SharedPreferences? = null
     private var currentBaseUrl: String = DEFAULT_BASE_URL
@@ -87,7 +87,15 @@ object RetrofitClient {
         prefs = p
         val savedUrl = p.getString(KEY_BASE_URL, null)?.trim().orEmpty()
         if (savedUrl.isNotBlank()) {
-            currentBaseUrl = normalizeServerUrl(savedUrl)
+            val normalized = normalizeServerUrl(savedUrl)
+            currentBaseUrl = if (normalized.equals("https://suno.khoavo.myds.me", ignoreCase = true) ||
+                normalized.equals("http://suno.khoavo.myds.me", ignoreCase = true)
+            ) {
+                p.edit().putString(KEY_BASE_URL, DEFAULT_BASE_URL).apply()
+                DEFAULT_BASE_URL
+            } else {
+                normalized
+            }
         }
         directFailoverEnabled = p.getBoolean(KEY_DIRECT_FAILOVER, true)
         proxyUrl = p.getString(KEY_PROXY_URL, "")?.trim().orEmpty()

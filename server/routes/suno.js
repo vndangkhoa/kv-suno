@@ -141,17 +141,6 @@ router.get('/suno-profile', async (req, res) => {
     const page = parseInt(req.query.page, 10) || 1;
     const data = await getProfile(handle, page);
     res.json(data);
-
-    // Warm top clips in background
-    if (data && Array.isArray(data.clips)) {
-      setTimeout(() => {
-        data.clips.slice(0, 6).forEach(c => {
-          if (c.id) {
-            getOrFetchAudio(c.id).catch(() => {});
-          }
-        });
-      }, 100);
-    }
   } catch (err) {
     console.error('[suno-profile] Error:', err.message);
     res.status(500).json({ error: err.message });
@@ -212,17 +201,6 @@ router.get('/suno-showcase', async (req, res) => {
     const forceRefresh = req.query.refresh === 'true';
     const data = await getShowcase(handle, forceRefresh);
     res.json(data);
-
-    // Warm top clips in background for instant playback
-    if (data && Array.isArray(data.clips)) {
-      setTimeout(() => {
-        data.clips.slice(0, 8).forEach(c => {
-          if (c.id) {
-            getOrFetchAudio(c.id).catch(() => {});
-          }
-        });
-      }, 100);
-    }
   } catch (err) {
     console.error('[suno-showcase] Error:', err.message);
     res.status(500).json({ error: err.message });
@@ -265,15 +243,8 @@ router.get('/suno-audio-proxy', async (req, res) => {
     const cleanId = uuidMatch ? uuidMatch[0].toLowerCase() : null;
 
     if (cleanId) {
-      const candidateUrls = [
-        `https://suno-wiki.replit.app/api/suno-audio-proxy?input=${cleanId}`,
-        `https://cdn1.suno.ai/${cleanId}.mp3`,
-        `https://cdn1.suno.ai/${cleanId}.m4a`,
-        `https://audiopipe.suno.ai/?item_id=${cleanId}`
-      ];
-
-      const cacheFile = await getOrFetchAudio(cleanId, candidateUrls);
-      if (cacheFile && fs.existsSync(cacheFile)) {
+      const cacheFile = path.join(AUDIO_CACHE_DIR, `${cleanId}.m4a`);
+      if (fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 50000) {
         res.set({
           'Access-Control-Allow-Origin': '*',
           'Content-Type': 'audio/mp4',
@@ -286,16 +257,12 @@ router.get('/suno-audio-proxy', async (req, res) => {
         });
       }
 
-      // Direct fallback to Suno official CDN MP4 if extraction didn't complete
-      const directMp4Url = `https://cdn1.suno.ai/${cleanId}.mp4`;
-      try {
-        const testHead = await fetch(directMp4Url, { method: 'HEAD' });
-        if (testHead.ok) {
-          return res.redirect(directMp4Url);
-        }
-      } catch (e) {}
-
-      return res.status(404).json({ error: 'Could not fetch or decrypt audio from Suno CDN.' });
+      return res.status(410).json({
+        error: 'Direct Suno CDN audio streams are restricted by Suno. Play via official Suno embed player.',
+        songId: cleanId,
+        embed_url: `https://suno.com/embed/${cleanId}`,
+        song_url: `https://suno.com/song/${cleanId}`
+      });
     }
 
     // Direct streaming fallback for non-UUID external URLs
@@ -373,16 +340,14 @@ router.get('/download-suno-m4a', async (req, res) => {
     const uuidMatch = typeof id === 'string' ? id.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) : null;
     const cleanId = uuidMatch ? uuidMatch[0].toLowerCase() : id;
 
-    const candidateUrls = [
-      `https://suno-wiki.replit.app/api/suno-audio-proxy?input=${cleanId}`,
-      `https://cdn1.suno.ai/${cleanId}.mp3`,
-      `https://cdn1.suno.ai/${cleanId}.m4a`,
-      `https://audiopipe.suno.ai/?item_id=${cleanId}`
-    ];
-
-    const cacheFile = await getOrFetchAudio(cleanId, candidateUrls);
-    if (!cacheFile || !fs.existsSync(cacheFile)) {
-      return res.status(404).json({ error: 'Track not found or could not be decrypted' });
+    const cacheFile = path.join(AUDIO_CACHE_DIR, `${cleanId}.m4a`);
+    if (!fs.existsSync(cacheFile) || fs.statSync(cacheFile).size <= 50000) {
+      return res.status(410).json({
+        error: 'Direct Suno CDN audio downloads are restricted by Suno. Listen via official Suno embed player.',
+        songId: cleanId,
+        embed_url: `https://suno.com/embed/${cleanId}`,
+        song_url: `https://suno.com/song/${cleanId}`
+      });
     }
 
     const safeTitle = `${(title || 'track').replace(/[/\\?%*:|"<>]/g, '_')}.m4a`;
@@ -425,15 +390,6 @@ router.get('/suno-creators-ranking', async (req, res) => {
     const forceRefresh = req.query.refresh === 'true';
     const data = await getCreatorsRanking(sortBy, { forceRefresh });
     res.json(data);
-
-    // Pre-warm audio for #1 creator's top songs in background
-    if (data?.creators?.[0]?.top_songs) {
-      setTimeout(() => {
-        data.creators[0].top_songs.slice(0, 3).forEach(s => {
-          if (s.id) getOrFetchAudio(s.id).catch(() => {});
-        });
-      }, 150);
-    }
   } catch (err) {
     console.error('[suno-creators-ranking] Error:', err.message);
     res.status(500).json({ error: err.message });
@@ -442,26 +398,17 @@ router.get('/suno-creators-ranking', async (req, res) => {
 
 /**
  * GET /api/suno-songs-chart
- * Query: ?sort=hot|plays|upvotes&creator=all&limit=60&vnOnly=false&refresh=true
+ * Query: ?sort=hot|plays|upvotes&creator=all&limit=150&vnOnly=false&refresh=true
  */
 router.get('/suno-songs-chart', async (req, res) => {
   try {
     const sortBy = req.query.sort || 'hot';
     const creator = req.query.creator || 'all';
-    const limit = parseInt(req.query.limit, 10) || 60;
+    const limit = parseInt(req.query.limit, 10) || 150;
     const vnOnly = req.query.vnOnly === 'true';
     const forceRefresh = req.query.refresh === 'true';
     const data = await getSongsChart({ sortBy, creator, limit, vnOnly, forceRefresh });
     res.json(data);
-
-    // Pre-warm audio for top 5 chart tracks in background
-    if (data && Array.isArray(data.songs)) {
-      setTimeout(() => {
-        data.songs.slice(0, 5).forEach(s => {
-          if (s.id) getOrFetchAudio(s.id).catch(() => {});
-        });
-      }, 150);
-    }
   } catch (err) {
     console.error('[suno-songs-chart] Error:', err.message);
     res.status(500).json({ error: err.message });

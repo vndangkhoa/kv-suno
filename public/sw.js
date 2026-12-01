@@ -1,5 +1,5 @@
-// Service Worker for KV Suno PWA Media Player — v6.6
-const CACHE_NAME = 'kv-suno-pwa-v6.6';
+// Service Worker for KV Suno PWA Media Player — v7.0
+const CACHE_NAME = 'kv-suno-pwa-v7.0';
 const STATIC_ASSETS = [
   '/',
   '/site.webmanifest',

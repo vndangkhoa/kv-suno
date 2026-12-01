@@ -12,8 +12,8 @@ android {
         applicationId = "com.kvsuno.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "2.0.3"
+        versionCode = 2
+        versionName = "2.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

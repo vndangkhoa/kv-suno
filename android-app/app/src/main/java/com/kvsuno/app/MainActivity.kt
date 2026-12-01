@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
@@ -48,6 +51,7 @@ import com.kvsuno.app.ui.components.AppNavigationRail
 import com.kvsuno.app.ui.components.BottomNavBar
 import com.kvsuno.app.ui.components.MiniPlayer
 import com.kvsuno.app.ui.components.NavScreen
+import com.kvsuno.app.ui.components.SunoEmbedPlayerHost
 import com.kvsuno.app.ui.screens.detail.DetailScreen
 import com.kvsuno.app.ui.screens.home.HomeScreen
 import com.kvsuno.app.ui.screens.library.LibraryScreen
@@ -116,6 +120,8 @@ private fun KVSunoMainShell() {
     val isPlaying by PlayerManager.isPlaying.collectAsState()
     val currentPosition by PlayerManager.currentPosition.collectAsState()
     val duration by PlayerManager.duration.collectAsState()
+    val embedTrackId by PlayerManager.embedTrackId.collectAsState()
+    val expandPlayerSignal by PlayerManager.expandPlayerSignal.collectAsState()
 
     val effectiveDuration = if (duration > 0L) duration else ((currentTrack?.duration ?: 0) * 1000L)
     val progressFraction = if (effectiveDuration > 0L) {
@@ -124,6 +130,12 @@ private fun KVSunoMainShell() {
 
     var detailArgs by remember { mutableStateOf<DetailRouteArgs?>(null) }
     var isPlayerExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(expandPlayerSignal) {
+        if (expandPlayerSignal > 0L && currentTrack != null) {
+            isPlayerExpanded = true
+        }
+    }
 
     val navigateTopLevel: (String) -> Unit = { route ->
         detailArgs = null
@@ -299,6 +311,18 @@ private fun KVSunoMainShell() {
                         .padding(bottom = innerPadding.calculateBottomPadding())
                 )
             }
+        }
+
+        val activeEmbedId = embedTrackId
+        if (activeEmbedId != null && !isPlayerExpanded) {
+            // Keep Suno Official Embed WebView alive in an offscreen 1dp container while browsing
+            SunoEmbedPlayerHost(
+                trackId = activeEmbedId,
+                isForegroundHost = false,
+                modifier = Modifier
+                    .size(1.dp)
+                    .alpha(0.01f)
+            )
         }
 
         AnimatedVisibility(
