@@ -24,12 +24,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +121,6 @@ private fun KVSunoMainShell() {
     val currentPosition by PlayerManager.currentPosition.collectAsState()
     val duration by PlayerManager.duration.collectAsState()
     val embedTrackId by PlayerManager.embedTrackId.collectAsState()
-    val expandPlayerSignal by PlayerManager.expandPlayerSignal.collectAsState()
 
     val effectiveDuration = if (duration > 0L) duration else ((currentTrack?.duration ?: 0) * 1000L)
     val progressFraction = if (effectiveDuration > 0L) {
@@ -130,12 +129,6 @@ private fun KVSunoMainShell() {
 
     var detailArgs by remember { mutableStateOf<DetailRouteArgs?>(null) }
     var isPlayerExpanded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(expandPlayerSignal) {
-        if (expandPlayerSignal > 0L && currentTrack != null) {
-            isPlayerExpanded = true
-        }
-    }
 
     val navigateTopLevel: (String) -> Unit = { route ->
         detailArgs = null
@@ -314,14 +307,14 @@ private fun KVSunoMainShell() {
         }
 
         val activeEmbedId = embedTrackId
-        if (activeEmbedId != null && !isPlayerExpanded) {
-            // Keep Suno Official Embed WebView alive in an offscreen 1dp container while browsing
+        if (activeEmbedId != null) {
+            // Keep Suno Official Embed WebView alive offscreen across browsing and fullscreen player
             SunoEmbedPlayerHost(
                 trackId = activeEmbedId,
-                isForegroundHost = false,
                 modifier = Modifier
-                    .size(1.dp)
-                    .alpha(0.01f)
+                    .size(width = 360.dp, height = 120.dp)
+                    .offset(x = (-5000).dp)
+                    .alpha(0f)
             )
         }
 

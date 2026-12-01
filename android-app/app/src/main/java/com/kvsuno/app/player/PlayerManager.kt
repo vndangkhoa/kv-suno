@@ -108,9 +108,6 @@ object PlayerManager {
     private val _embedTrackId = MutableStateFlow<String?>(null)
     val embedTrackId: StateFlow<String?> = _embedTrackId
 
-    private val _expandPlayerSignal = MutableStateFlow(0L)
-    val expandPlayerSignal: StateFlow<Long> = _expandPlayerSignal
-
     val downloadedTracks: StateFlow<List<Track>> get() = OfflineDownloadManager.downloadedTracks
     val downloadedTrackIds: StateFlow<Set<String>> get() = OfflineDownloadManager.downloadedTrackIds
     val downloadProgress: StateFlow<Map<String, Float>> get() = OfflineDownloadManager.downloadProgress
@@ -264,18 +261,18 @@ object PlayerManager {
             return
         }
 
-        // 2. Online tracks use Suno's official embed player (suno.com/embed/<id>)
+        // 2. Online tracks stream through Suno's official embed JS bridge (native UI stays full-bleed)
         _isPlayingOfflineFile.value = false
         _embedTrackId.value = track.id
         _lastLoadSource.value = "SUNO_EMBED"
         _currentPosition.value = 0L
         _duration.value = (track.duration * 1000L).coerceAtLeast(0L)
-        _isPlaying.value = true
-        _expandPlayerSignal.value = SystemClock.elapsedRealtime()
+        _isPlaying.value = false
         runCatching {
             exoPlayer?.stop()
             exoPlayer?.clearMediaItems()
         }
+        SunoEmbedWebViewPool.loadTrack(track.id, autoPlay = true)
     }
 
     private fun prefetchUpcoming(queue: List<Track>, currentIndex: Int) {
@@ -360,7 +357,7 @@ object PlayerManager {
 
     fun togglePlayPause() {
         if (!_isPlayingOfflineFile.value && _embedTrackId.value != null) {
-            _expandPlayerSignal.value = SystemClock.elapsedRealtime()
+            SunoEmbedWebViewPool.togglePlayPause()
             return
         }
         val player = exoPlayer ?: return
@@ -372,8 +369,40 @@ object PlayerManager {
     }
 
     fun seekTo(positionMs: Long) {
+        if (!_isPlayingOfflineFile.value && _embedTrackId.value != null) {
+            SunoEmbedWebViewPool.seekTo(positionMs)
+            _currentPosition.value = positionMs
+            return
+        }
         exoPlayer?.seekTo(positionMs)
         _currentPosition.value = positionMs
+    }
+
+    fun onEmbedPlaybackState(playing: Boolean, positionMs: Long, durationMs: Long, isReady: Boolean) {
+        if (_isPlayingOfflineFile.value) return
+        _isPlaying.value = playing
+        if (isReady || positionMs > 0L) {
+            _currentPosition.value = positionMs.coerceAtLeast(0L)
+        }
+        if (durationMs > 0L) {
+            _duration.value = durationMs
+        }
+        val track = _currentTrack.value
+        if (playing && track != null && track.id == benchTrackId && _lastLoadLatencyMs.value == null) {
+            _lastLoadLatencyMs.value = (SystemClock.elapsedRealtime() - benchTapElapsedMs).coerceAtLeast(0L)
+        }
+    }
+
+    fun onEmbedTrackEnded(trackId: String) {
+        if (_isPlayingOfflineFile.value) return
+        val current = _currentTrack.value ?: return
+        if (trackId.isNotBlank() && !current.id.equals(trackId, ignoreCase = true)) return
+        if (_isRepeat.value) {
+            SunoEmbedWebViewPool.seekTo(0L)
+            SunoEmbedWebViewPool.play()
+        } else {
+            playNext()
+        }
     }
 
     fun playNext() {
