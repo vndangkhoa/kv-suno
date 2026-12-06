@@ -1,5 +1,5 @@
-// Service Worker for KV Suno PWA Media Player — v8.0
-const CACHE_NAME = 'kv-suno-pwa-v8.0';
+// Service Worker for KV Suno PWA Media Player — v8.1
+const CACHE_NAME = 'kv-suno-pwa-v8.1';
 const STATIC_ASSETS = [
   '/',
   '/assets/apple-hig.css',

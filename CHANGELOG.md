@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.8] - 2026-12-06
+
+### 🎧 Unified Single Playback Player & Cross-Device Visual Polish
+- **Unified Single Playback Player (`#kv-music-player`)**:
+  - Retired the separate stacked `#kv-suno-embed-dock` popup box and consolidated the persistent player bar and the live official Suno player drawer (`.kv-player-embed-drawer`) into ONE unified Liquid Glass capsule (`#kv-music-player`).
+  - Removed non-functional `<audio>` scrubber, `-10s`/`+10s`, repeat, and out-of-sync fake `0:00` timer when streaming via Suno embed so there is only ONE active set of controls.
+  - Minimizing keeps `<iframe id="kv-suno-embed-frame">` mounted in DOM (zero audio interruption) and shows one clear green expand button (`▴`); expanding reveals the integrated Suno player cleanly without duplicating Prev/Next/Play headers or overlapping the Foldable Left Navigation Rail.
+- **Visual Interface Polish Across Mobile, Foldable Portrait/Book, Tablet & Desktop**:
+  - Compact Left Navigation Rail labels (`Studio`, `Wiki`, `Liked`) prevent truncation in `76px` Foldable/collapsed rail mode.
+  - Eliminated double-pill border/padding inside `#kv-sp-search-input`, duplicate `✦` sparkle icon on Prompt Studio CTA, and duplicate `▾` arrow on Creator `<select>`.
+  - Fixed Prompt Studio header action pill wrapping on narrow viewports, Sound Wiki `.line-clamp-2` vertical glyph clipping on mobile, mobile Liked Songs table text overflow, Desktop Songs table `STYLE DNA` column width (`1200–1540px`), Right Inspector track header crowding, and added horizontal edge-fade masks on scrollable subbars/chips.
+
+---
+
 ## [2.0.7] - 2026-12-06
 
 ### ✨ Apple HIG & Studio Craft Web App + PWA Edition (`public/`)

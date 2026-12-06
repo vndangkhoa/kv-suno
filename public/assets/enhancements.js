@@ -1,11 +1,12 @@
 /**
- * KV Suno — Spotify Zen ("Pure Stream & Inspector") Architecture & Audio Engine (v6.6)
+ * KV Suno — Spotify Zen ("Pure Stream & Inspector") Architecture & Audio Engine (v8.1)
+ * - Unified Single Playback Player (Integrated Suno Embed + Native Controls)
  * - Full Left Sidebar with 6 Zen Modes (Discover, Songs, Creators, Prompt Studio, Sound Wiki, Liked Songs) + 12 Pinned Creators + Prompt Cart
  * - Full Center Showcase with Live Lyrics Reader Stage + Dedicated Hot Songs Chart & Creators Leaderboard Views
  * - Clean Right Track DNA & Full Lyrics Inspector (strips promo spam headers, highlights [Verse]/[Chorus] metatags)
  */
 
-import { ensureZenCustomTabsMounted, activateZenCreatorsTab, activateZenSongsTab } from './zen-tabs.js?v=6.6';
+import { ensureZenCustomTabsMounted, activateZenCreatorsTab, activateZenSongsTab } from './zen-tabs.js?v=8.1';
 
 // Ensure React's Prompt Studio composer is mounted (never collapsed into floating pill)
 try {
@@ -296,6 +297,7 @@ const SP_ICONS = {
   folder: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
   globe: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
   check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  chevronUp: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
   chevronDown: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
   chevronLeft: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
   chevronRight: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
@@ -641,98 +643,119 @@ class KvMusicPlayer {
   }
 
   ensureEmbedDock() {
-    let dock = document.getElementById('kv-suno-embed-dock');
-    if (dock) return dock;
-
-    dock = document.createElement('section');
-    dock.id = 'kv-suno-embed-dock';
-    dock.className = 'kv-embed-dock';
-    dock.setAttribute('aria-label', 'Official Suno Embed Player');
-    dock.innerHTML = `
-      <div class="kv-embed-dock-header">
-        <div class="kv-embed-dock-brand">
-          <span class="kv-embed-live-dot"></span>
-          <span class="kv-embed-dock-badge">Suno Official Player</span>
-          <span id="kv-embed-dock-title" class="kv-embed-dock-title">Ready to play</span>
-        </div>
-        <div class="kv-embed-dock-actions">
-          <button type="button" id="kv-embed-prev-btn" class="kv-embed-dock-btn" title="Previous Track" aria-label="Previous">${SP_ICONS.prev}</button>
-          <button type="button" id="kv-embed-next-btn" class="kv-embed-dock-btn" title="Next Track" aria-label="Next">${SP_ICONS.next}</button>
-          <a id="kv-embed-ext-link" class="kv-embed-dock-btn" href="https://suno.com" target="_blank" rel="noreferrer" title="Open on Suno.com" aria-label="Open on Suno.com">${SP_ICONS.external}</a>
-          <button type="button" id="kv-embed-toggle-btn" class="kv-embed-dock-btn" title="Minimize / Expand Player" aria-label="Minimize or Expand">▾</button>
-          <button type="button" id="kv-embed-close-btn" class="kv-embed-dock-btn" title="Close Embed Drawer" aria-label="Close">✕</button>
-        </div>
-      </div>
-      <div class="kv-embed-dock-body">
-        <iframe
-          id="kv-suno-embed-frame"
-          title="Suno Official Player"
-          allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"
-          loading="eager"
-          referrerpolicy="no-referrer-when-downgrade"
-        ></iframe>
-      </div>
-    `;
-
-    document.body.appendChild(dock);
-
-    dock.querySelector('#kv-embed-prev-btn')?.addEventListener('click', () => this.prev());
-    dock.querySelector('#kv-embed-next-btn')?.addEventListener('click', () => this.next(false));
-    dock.querySelector('#kv-embed-toggle-btn')?.addEventListener('click', () => this.toggleEmbedDock());
-    dock.querySelector('#kv-embed-close-btn')?.addEventListener('click', () => {
-      dock.classList.remove('open');
-      this.embedOpen = false;
-      this.isPlaying = false;
-      this.updatePlayStateUI(false);
-      this.updateActiveTrackInDOM();
-    });
-
-    return dock;
+    if (!document.getElementById('kv-music-player') && document.body) {
+      mountBottomPlayer();
+    }
+    return document.getElementById('kv-music-player');
   }
 
   toggleEmbedDock(forceMinimize = null) {
-    const dock = this.ensureEmbedDock();
-    if (!dock.classList.contains('open')) {
-      dock.classList.add('open');
-      dock.classList.remove('minimized');
-      this.embedOpen = true;
-    } else {
-      const nextMin = forceMinimize !== null ? Boolean(forceMinimize) : !dock.classList.contains('minimized');
-      dock.classList.toggle('minimized', nextMin);
+    const player = this.ensureEmbedDock();
+    if (!player) return;
+
+    const frame = document.getElementById('kv-suno-embed-frame');
+    const hasLoaded = player.classList.contains('embed-loaded') && frame?.dataset.trackId;
+
+    if (!hasLoaded) {
+      const targetTrack = this.currentTrack || this.queue[0] || DEFAULT_TRACK;
+      this.loadOfficialEmbed(targetTrack, true);
+      this.isPlaying = true;
+      this.updatePlayStateUI(true);
+      this.updateActiveTrackInDOM();
+      return;
     }
-    const btn = document.getElementById('kv-embed-toggle-btn');
-    if (btn) {
-      btn.textContent = dock.classList.contains('minimized') ? '▴' : '▾';
+
+    const currentlyExpanded = player.classList.contains('embed-expanded');
+    const nextMin = forceMinimize !== null ? Boolean(forceMinimize) : currentlyExpanded;
+    const isExpanded = !nextMin;
+
+    player.classList.toggle('embed-expanded', isExpanded);
+    document.body.classList.toggle('kv-player-expanded', isExpanded);
+    this.embedOpen = isExpanded;
+    this.syncUnifiedPlayerControlsUI();
+  }
+
+  closeEmbedPlayer() {
+    const player = document.getElementById('kv-music-player');
+    const frame = document.getElementById('kv-suno-embed-frame');
+    if (frame) {
+      delete frame.dataset.trackId;
+      frame.src = 'about:blank';
+    }
+    if (player) {
+      player.classList.remove('embed-loaded', 'embed-expanded');
+    }
+    document.body.classList.remove('kv-player-expanded');
+    this.embedOpen = false;
+    this.isPlaying = false;
+    this.syncUnifiedPlayerControlsUI();
+    this.updatePlayStateUI(false);
+    this.updateActiveTrackInDOM();
+    this.syncMediaSessionPlaybackState(false);
+  }
+
+  syncUnifiedPlayerControlsUI() {
+    const player = document.getElementById('kv-music-player');
+    const isLoaded = Boolean(player?.classList.contains('embed-loaded'));
+    const isExpanded = Boolean(player?.classList.contains('embed-expanded'));
+
+    const toggleBtn = document.getElementById('kv-btn-embed-toggle');
+    if (toggleBtn) {
+      toggleBtn.innerHTML = isExpanded ? SP_ICONS.chevronDown : SP_ICONS.chevronUp;
+      toggleBtn.title = isExpanded ? 'Minimize Player (Esc)' : 'Show Suno Player';
+      toggleBtn.setAttribute('aria-label', isExpanded ? 'Minimize Player' : 'Show Suno Player');
+      toggleBtn.classList.toggle('active', isLoaded && isExpanded);
+    }
+
+    const statusEl = document.getElementById('kv-player-status');
+    if (statusEl) {
+      if (isLoaded) {
+        statusEl.innerHTML = `<span class="kv-player-live-dot" aria-hidden="true"></span><span>${isExpanded ? 'Suno Player' : 'Active'}</span>`;
+        statusEl.classList.add('is-live');
+      } else {
+        const dur = this.formatTime(this.currentTrack?.metadata?.duration || 0);
+        statusEl.textContent = dur !== '0:00' ? dur : 'Ready';
+        statusEl.classList.remove('is-live');
+      }
+    }
+
+    const playBtn = document.getElementById('kv-btn-play');
+    if (playBtn && this.useOfficialEmbed) {
+      if (isLoaded && !isExpanded) {
+        playBtn.innerHTML = SP_ICONS.chevronUp;
+        playBtn.title = 'Expand Suno Player';
+        playBtn.setAttribute('aria-label', 'Expand Suno Player');
+      } else if (isExpanded) {
+        playBtn.innerHTML = SP_ICONS.chevronDown;
+        playBtn.title = 'Minimize Suno Player';
+        playBtn.setAttribute('aria-label', 'Minimize Suno Player');
+      } else {
+        playBtn.innerHTML = SP_ICONS.play;
+        playBtn.title = 'Open & Play Track (Space)';
+        playBtn.setAttribute('aria-label', 'Open and Play Track');
+      }
     }
   }
 
   loadOfficialEmbed(track, openDock = true) {
     if (!track || !track.id) return;
-    const dock = this.ensureEmbedDock();
+    const player = this.ensureEmbedDock();
     const frame = document.getElementById('kv-suno-embed-frame');
-    const titleEl = document.getElementById('kv-embed-dock-title');
-    const extEl = document.getElementById('kv-embed-ext-link');
-
-    if (titleEl) {
-      titleEl.textContent = track.title || 'Suno Track';
-      titleEl.title = `${track.title || ''} — @${(track.handle || 'futurescall').replace(/^@/, '')}`;
-    }
-    if (extEl) {
-      extEl.href = `https://suno.com/song/${track.id}`;
-    }
 
     if (frame && frame.dataset.trackId !== track.id) {
       frame.dataset.trackId = track.id;
       frame.src = `https://suno.com/embed/${encodeURIComponent(track.id)}`;
     }
 
-    if (openDock) {
-      dock.classList.add('open');
-      dock.classList.remove('minimized');
-      this.embedOpen = true;
-      const btn = document.getElementById('kv-embed-toggle-btn');
-      if (btn) btn.textContent = '▾';
+    if (player) {
+      player.classList.add('embed-loaded');
+      const expand = Boolean(openDock);
+      player.classList.toggle('embed-expanded', expand);
+      document.body.classList.toggle('kv-player-expanded', expand);
+      this.embedOpen = expand;
     }
+
+    this.syncUnifiedPlayerControlsUI();
   }
 
   formatTime(secs) {
@@ -989,11 +1012,17 @@ class KvMusicPlayer {
     }
 
     if (this.useOfficialEmbed) {
-      this.loadOfficialEmbed(this.currentTrack, true);
-      this.isPlaying = true;
-      this.updatePlayStateUI(true);
-      this.updateActiveTrackInDOM();
-      showToast(`Loaded "${this.currentTrack.title}" in Suno Player — press ▶ inside player to play`);
+      const player = this.ensureEmbedDock();
+      const frame = document.getElementById('kv-suno-embed-frame');
+      const alreadyLoaded = frame?.dataset.trackId === this.currentTrack.id && player?.classList.contains('embed-loaded');
+      if (!alreadyLoaded) {
+        this.loadOfficialEmbed(this.currentTrack, true);
+        this.isPlaying = true;
+        this.updatePlayStateUI(true);
+        this.updateActiveTrackInDOM();
+      } else {
+        this.toggleEmbedDock();
+      }
       return;
     }
 
@@ -1390,7 +1419,7 @@ class KvMusicPlayer {
         handle
           ? `<a class="kv-player-artist-link" href="https://suno.com/@${handle}" target="_blank" rel="noreferrer">@${handle}</a>`
           : `<span class="kv-player-artist-link">${track.display_name || 'Suno Artist'}</span>`
-      }<span class="kv-player-mobile-sep">•</span><span id="kv-player-mobile-time" class="kv-player-mobile-time kv-tabular">0:00${durText !== '0:00' ? ` / ${durText}` : ''}</span>`;
+      }<span class="kv-player-mobile-sep">•</span><span id="kv-player-status" class="kv-player-status kv-tabular">${durText !== '0:00' ? durText : 'Ready'}</span>`;
     }
     if (sunoLink) {
       sunoLink.href = `https://suno.com/song/${track.id}`;
@@ -1401,27 +1430,26 @@ class KvMusicPlayer {
     if (durEl && dur) {
       durEl.textContent = this.formatTime(dur);
     }
-    const mobileTimeEl = document.getElementById('kv-player-mobile-time');
-    if (mobileTimeEl) {
-      const curText = this.formatTime(this.audio.currentTime || 0);
-      const durVal = (this.audio.duration && !isNaN(this.audio.duration) ? this.audio.duration : dur) || 0;
-      mobileTimeEl.textContent = durVal > 0 ? `${curText} / ${this.formatTime(durVal)}` : curText;
-    }
 
+    this.syncUnifiedPlayerControlsUI();
     updateAmbientColorFromTrack(track);
     this.updateLikeButtonUI();
     this.updateNowPlayingPane(track);
   }
 
   updatePlayStateUI(isPlaying) {
-    const playBtn = document.getElementById('kv-btn-play');
     const npPlayBtn = document.getElementById('kv-sp-np-play-btn');
     const stagePlayBtn = document.getElementById('kv-stage-play-btn');
     const eqBars = document.querySelectorAll('.kv-player-eq span');
 
-    if (playBtn) {
-      playBtn.innerHTML = isPlaying ? SP_ICONS.pause : SP_ICONS.play;
-      playBtn.title = isPlaying ? 'Pause (Space)' : 'Play (Space)';
+    if (this.useOfficialEmbed) {
+      this.syncUnifiedPlayerControlsUI();
+    } else {
+      const playBtn = document.getElementById('kv-btn-play');
+      if (playBtn) {
+        playBtn.innerHTML = isPlaying ? SP_ICONS.pause : SP_ICONS.play;
+        playBtn.title = isPlaying ? 'Pause (Space)' : 'Play (Space)';
+      }
     }
     if (npPlayBtn) {
       npPlayBtn.innerHTML = isPlaying ? SP_ICONS.pause : SP_ICONS.play;
@@ -1439,10 +1467,10 @@ class KvMusicPlayer {
   }
 
   updateProgressUI() {
+    if (this.useOfficialEmbed) return;
     const curEl = document.getElementById('kv-player-current');
     const fillEl = document.getElementById('kv-scrubber-fill');
     const thumbEl = document.getElementById('kv-scrubber-thumb');
-    const mobileTimeEl = document.getElementById('kv-player-mobile-time');
 
     const cur = this.audio.currentTime || 0;
     const rawDur = (this.audio.duration && !isNaN(this.audio.duration) ? this.audio.duration : this.currentTrack?.metadata?.duration) || 0;
@@ -1452,9 +1480,6 @@ class KvMusicPlayer {
     if (curEl) curEl.textContent = this.formatTime(cur);
     if (fillEl) fillEl.style.width = `${pct}%`;
     if (thumbEl) thumbEl.style.left = `${pct}%`;
-    if (mobileTimeEl) {
-      mobileTimeEl.textContent = rawDur > 0 ? `${this.formatTime(cur)} / ${this.formatTime(rawDur)}` : this.formatTime(cur);
-    }
   }
 
   updateVolumeUI() {
@@ -2178,7 +2203,7 @@ function mountSpotifyAppShell() {
     <div class="kv-sp-topbar-right">
       <button type="button" class="kv-sp-pill-btn primary" id="kv-sp-open-studio" title="Open Distraction-Free Prompt & Lyrics Studio">
         ${SP_ICONS.sparkles}
-        <span>✦ Prompt Studio</span>
+        <span>Prompt Studio</span>
         <span id="kv-sp-studio-count" class="kv-sp-studio-badge kv-tabular">0</span>
       </button>
 
@@ -2272,7 +2297,7 @@ function mountSpotifyAppShell() {
       <button type="button" class="kv-sp-lib-item" data-zen-mode="studio">
         <div class="kv-sp-lib-icon purple-tint">${SP_ICONS.sparkles}</div>
         <div class="kv-sp-lib-text-col">
-          <span class="kv-sp-lib-name">Prompt Studio</span>
+          <span class="kv-sp-lib-name"><span class="kv-lbl-full">Prompt Studio</span><span class="kv-lbl-short">Studio</span></span>
           <span class="kv-sp-lib-sub">Composer & 2D Matrix</span>
         </div>
       </button>
@@ -2280,7 +2305,7 @@ function mountSpotifyAppShell() {
       <button type="button" class="kv-sp-lib-item" data-zen-mode="wiki">
         <div class="kv-sp-lib-icon cyan-tint">${SP_ICONS.book}</div>
         <div class="kv-sp-lib-text-col">
-          <span class="kv-sp-lib-name">Sound Wiki</span>
+          <span class="kv-sp-lib-name"><span class="kv-lbl-full">Sound Wiki</span><span class="kv-lbl-short">Wiki</span></span>
           <span class="kv-sp-lib-sub">Genres, SFX & Guides</span>
         </div>
         <span class="kv-sp-lib-badge kv-tabular">200+</span>
@@ -2289,7 +2314,7 @@ function mountSpotifyAppShell() {
       <button type="button" class="kv-sp-lib-item" data-zen-mode="liked">
         <div class="kv-sp-lib-icon liked-gradient">${SP_ICONS.heartFilled}</div>
         <div class="kv-sp-lib-text-col">
-          <span class="kv-sp-lib-name">Liked Songs</span>
+          <span class="kv-sp-lib-name"><span class="kv-lbl-full">Liked Songs</span><span class="kv-lbl-short">Liked</span></span>
           <span class="kv-sp-lib-sub">Saved Reference Tracks</span>
         </div>
         <span id="kv-sp-liked-count" class="kv-sp-lib-badge kv-tabular">${window.kvPlayer?.likedTracks?.size || 0}</span>
@@ -2425,7 +2450,7 @@ function mountSpotifyAppShell() {
         <div id="kv-sp-np-dna-tags" class="kv-sp-dna-tags"></div>
         <button type="button" class="kv-sp-np-use-prompt-btn" id="kv-sp-np-use-all-btn">
           ${SP_ICONS.sparkles}
-          <span>+ Load Full Style into Studio</span>
+          <span>Load Full Style into Studio</span>
         </button>
       </div>
 
@@ -2862,7 +2887,7 @@ function ensureShowcaseRichSections() {
 }
 
 // ============================================================================
-// 9. Mount Persistent Bottom Transport Bar (#kv-music-player)
+// 9. Mount Unified Single Playback Player (#kv-music-player)
 // ============================================================================
 function mountBottomPlayer() {
   if (document.getElementById('kv-music-player')) return;
@@ -2873,60 +2898,50 @@ function mountBottomPlayer() {
 
   const playerEl = document.createElement('footer');
   playerEl.id = 'kv-music-player';
-  playerEl.setAttribute('aria-label', 'Audio Player Controls');
+  playerEl.className = 'kv-unified-player';
+  playerEl.setAttribute('aria-label', 'Unified Playback Player');
   playerEl.innerHTML = `
-    <div class="kv-player-track">
-      <div class="kv-player-cover-wrap">
-        <img id="kv-player-cover" class="kv-player-cover" src="${track.image_url || '/icon.svg'}" alt="Cover Art" />
-      </div>
-      <div class="kv-player-meta">
-        <div id="kv-player-title" class="kv-player-title" title="${track.title || ''}">${track.title || 'Duyên Lỡ .. Lỡ Duyên'}</div>
-        <div id="kv-player-artist" class="kv-player-artist">${renderKvSunoLogo({ size: 13, showText: false })}<a class="kv-player-artist-link" href="https://suno.com/@${track.handle || 'futurescall'}" target="_blank" rel="noreferrer">@${track.handle || 'futurescall'}</a><span class="kv-player-mobile-sep">•</span><span id="kv-player-mobile-time" class="kv-player-mobile-time kv-tabular">0:00 / ${initialDur}</span></div>
-      </div>
-      <button id="kv-btn-like" class="kv-player-like-btn" title="Save to Liked Songs">${SP_ICONS.heartOutline}</button>
-    </div>
-
-    <div class="kv-player-center">
-      <div class="kv-player-controls">
-        <button id="kv-btn-shuffle" class="kv-ctrl-btn" title="Shuffle">${SP_ICONS.shuffle}</button>
-        <button id="kv-btn-seek-back" class="kv-ctrl-btn" title="Rewind 10s">${SP_ICONS.seekBack10}</button>
-        <button id="kv-btn-prev" class="kv-ctrl-btn" title="Previous">${SP_ICONS.prev}</button>
-        <button id="kv-btn-play" class="kv-play-btn" title="Play / Pause (Space)">${SP_ICONS.play}</button>
-        <button id="kv-btn-next" class="kv-ctrl-btn" title="Next">${SP_ICONS.next}</button>
-        <button id="kv-btn-seek-fwd" class="kv-ctrl-btn" title="Forward 10s">${SP_ICONS.seekFwd10}</button>
-        <button id="kv-btn-repeat" class="kv-ctrl-btn" title="Repeat">${SP_ICONS.repeat}</button>
-      </div>
-
-      <div class="kv-player-timeline">
-        <span id="kv-player-current" class="kv-time-display">0:00</span>
-        <div id="kv-scrubber" class="kv-scrubber-wrap">
-          <div class="kv-scrubber-track">
-            <div id="kv-scrubber-fill" class="kv-scrubber-fill"></div>
-            <div id="kv-scrubber-thumb" class="kv-scrubber-thumb"></div>
-          </div>
+    <div class="kv-player-bar">
+      <div class="kv-player-track">
+        <div class="kv-player-cover-wrap">
+          <img id="kv-player-cover" class="kv-player-cover" src="${track.image_url || '/icon.svg'}" alt="Cover Art" />
         </div>
-        <span id="kv-player-duration" class="kv-time-display">${initialDur}</span>
+        <div class="kv-player-meta">
+          <div id="kv-player-title" class="kv-player-title" title="${track.title || ''}">${track.title || 'Duyên Lỡ .. Lỡ Duyên'}</div>
+          <div id="kv-player-artist" class="kv-player-artist">${renderKvSunoLogo({ size: 13, showText: false })}<a class="kv-player-artist-link" href="https://suno.com/@${track.handle || 'futurescall'}" target="_blank" rel="noreferrer">@${track.handle || 'futurescall'}</a><span class="kv-player-mobile-sep">•</span><span id="kv-player-status" class="kv-player-status kv-tabular">${initialDur}</span></div>
+        </div>
+        <button type="button" id="kv-btn-like" class="kv-player-like-btn" title="Save to Liked Songs">${SP_ICONS.heartOutline}</button>
+      </div>
+
+      <div class="kv-player-center">
+        <div class="kv-player-controls">
+          <button type="button" id="kv-btn-shuffle" class="kv-ctrl-btn" title="Shuffle Queue">${SP_ICONS.shuffle}</button>
+          <button type="button" id="kv-btn-prev" class="kv-ctrl-btn" title="Previous Track" aria-label="Previous Track">${SP_ICONS.prev}</button>
+          <button type="button" id="kv-btn-play" class="kv-play-btn" title="Open & Play Track (Space)" aria-label="Open and Play Track">${SP_ICONS.play}</button>
+          <button type="button" id="kv-btn-next" class="kv-ctrl-btn" title="Next Track" aria-label="Next Track">${SP_ICONS.next}</button>
+        </div>
+      </div>
+
+      <div class="kv-player-right">
+        <button type="button" id="kv-btn-lyrics-toggle" class="kv-ctrl-btn ${isRightOpen ? 'active' : ''}" title="Toggle Lyrics & DNA Inspector (⌘I / L)" aria-label="Toggle Lyrics and DNA Inspector">${SP_ICONS.mic}</button>
+        <button type="button" id="kv-btn-prompt-send" class="kv-sp-pill-btn" style="height: 28px; padding: 0 10px; font-size: 11px;" title="Load track style into Prompt Studio">
+          ${SP_ICONS.sparkles}
+          <span>+ Prompt</span>
+        </button>
+        <a id="kv-player-suno-link" href="https://suno.com/song/${track.id}" target="_blank" rel="noreferrer" class="kv-ctrl-btn" title="Open on Suno.com" aria-label="Open on Suno.com">${SP_ICONS.external}</a>
+        <button type="button" id="kv-btn-embed-toggle" class="kv-ctrl-btn kv-player-embed-only" title="Minimize / Show Player" aria-label="Minimize or Show Player">${SP_ICONS.chevronDown}</button>
+        <button type="button" id="kv-btn-embed-close" class="kv-ctrl-btn kv-player-embed-only" title="Stop & Close Player" aria-label="Stop and Close Player">${SP_ICONS.close}</button>
       </div>
     </div>
 
-    <div class="kv-player-right">
-      <div class="kv-row-eq kv-player-eq" title="Audio Spectrum">
-        <span></span><span></span><span></span>
-      </div>
-
-      <button id="kv-btn-np-pane" class="kv-ctrl-btn ${isRightOpen ? 'active' : ''}" title="Toggle Right Track DNA Inspector">${SP_ICONS.nowPlayingPane}</button>
-      <button id="kv-btn-lyrics-toggle" class="kv-ctrl-btn ${isRightOpen ? 'active' : ''}" title="Toggle Lyrics & DNA Inspector (L)">${SP_ICONS.mic}</button>
-      <button id="kv-btn-prompt-send" class="kv-sp-pill-btn" style="height: 28px; padding: 0 10px; font-size: 11px;" title="Load track style into Prompt Studio">
-        ${SP_ICONS.sparkles}
-        <span>+ Prompt</span>
-      </button>
-
-      <div class="kv-vol-wrap">
-        <button id="kv-btn-vol" class="kv-ctrl-btn" title="Mute / Unmute (M)">${SP_ICONS.volHigh}</button>
-        <input id="kv-vol-slider" class="kv-vol-slider" type="range" min="0" max="100" value="85" title="Volume" />
-      </div>
-
-      <a id="kv-player-suno-link" href="https://suno.com/song/${track.id}" target="_blank" rel="noreferrer" class="kv-ctrl-btn" title="Open on Suno.com">${SP_ICONS.external}</a>
+    <div class="kv-player-embed-drawer" aria-label="Official Suno Player">
+      <iframe
+        id="kv-suno-embed-frame"
+        title="Suno Official Player"
+        allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"
+        loading="eager"
+        referrerpolicy="no-referrer-when-downgrade"
+      ></iframe>
     </div>
   `;
 
@@ -2942,64 +2957,21 @@ function mountBottomPlayer() {
   }
 
   document.getElementById('kv-btn-play')?.addEventListener('click', () => window.kvPlayer.togglePlay());
-  document.getElementById('kv-btn-seek-back')?.addEventListener('click', () => window.kvPlayer.seek((window.kvPlayer.audio.currentTime || 0) - 10));
-  document.getElementById('kv-btn-seek-fwd')?.addEventListener('click', () => window.kvPlayer.seek((window.kvPlayer.audio.currentTime || 0) + 10));
   document.getElementById('kv-btn-next')?.addEventListener('click', () => window.kvPlayer.next());
   document.getElementById('kv-btn-prev')?.addEventListener('click', () => window.kvPlayer.prev());
   document.getElementById('kv-btn-shuffle')?.addEventListener('click', () => window.kvPlayer.toggleShuffle());
-  document.getElementById('kv-btn-repeat')?.addEventListener('click', () => window.kvPlayer.toggleRepeat());
   document.getElementById('kv-btn-like')?.addEventListener('click', () => window.kvPlayer.toggleLike());
   document.getElementById('kv-btn-lyrics-toggle')?.addEventListener('click', () => window.kvPlayer.toggleLyrics());
-  document.getElementById('kv-btn-np-pane')?.addEventListener('click', () => window.kvPlayer.toggleLyrics());
-  document.getElementById('kv-btn-vol')?.addEventListener('click', () => window.kvPlayer.toggleMute());
+  document.getElementById('kv-btn-embed-toggle')?.addEventListener('click', () => window.kvPlayer.toggleEmbedDock());
+  document.getElementById('kv-btn-embed-close')?.addEventListener('click', () => window.kvPlayer.closeEmbedPlayer());
 
-  // On mobile/tablet, tapping the mini-player cover art or title opens the Lyrics & DNA sheet
+  // On non-desktop viewports, tapping the cover art or title opens the Lyrics & DNA sheet
   playerEl.querySelector('.kv-player-cover-wrap')?.addEventListener('click', () => {
-    if (window.innerWidth <= 1023) window.kvPlayer.toggleLyrics();
+    if (window.innerWidth <= 1199) window.kvPlayer.toggleLyrics();
   });
   document.getElementById('kv-player-title')?.addEventListener('click', () => {
-    if (window.innerWidth <= 1023) window.kvPlayer.toggleLyrics();
+    if (window.innerWidth <= 1199) window.kvPlayer.toggleLyrics();
   });
-
-  document.getElementById('kv-vol-slider')?.addEventListener('input', e => {
-    window.kvPlayer.setVolume(parseInt(e.target.value, 10) / 100);
-  });
-
-  const scrubber = document.getElementById('kv-scrubber');
-  if (scrubber) {
-    let isDragging = false;
-    const getClientX = e => (e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX);
-    const seekWithEvent = e => {
-      const rect = scrubber.getBoundingClientRect();
-      const clientX = getClientX(e);
-      const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
-      const pct = x / rect.width;
-      if (window.kvPlayer.audio.duration && !isNaN(window.kvPlayer.audio.duration)) {
-        window.kvPlayer.seek(pct * window.kvPlayer.audio.duration);
-      }
-    };
-
-    scrubber.addEventListener('mousedown', e => {
-      isDragging = true;
-      seekWithEvent(e);
-    });
-    window.addEventListener('mousemove', e => {
-      if (isDragging) seekWithEvent(e);
-    });
-    window.addEventListener('mouseup', () => {
-      isDragging = false;
-    });
-    scrubber.addEventListener('touchstart', e => {
-      isDragging = true;
-      seekWithEvent(e);
-    }, { passive: true });
-    window.addEventListener('touchmove', e => {
-      if (isDragging) seekWithEvent(e);
-    }, { passive: true });
-    window.addEventListener('touchend', () => {
-      isDragging = false;
-    });
-  }
 
   document.getElementById('kv-btn-prompt-send')?.addEventListener('click', () => {
     const cur = window.kvPlayer.currentTrack;
@@ -3011,7 +2983,7 @@ function mountBottomPlayer() {
     }
   });
 
-  window.kvPlayer.updateVolumeUI();
+  window.kvPlayer.syncUnifiedPlayerControlsUI();
   window.kvPlayer.updateLikeButtonUI();
 }
 
@@ -3439,8 +3411,8 @@ function setupDesktopKeyboardShortcuts() {
       if (ws && !ws.classList.contains('right-closed') && factor !== 'desktop') {
         window.kvPlayer?.toggleLyrics(false);
       }
-      const dock = document.getElementById('kv-suno-embed-dock');
-      if (dock && dock.classList.contains('open') && !dock.classList.contains('minimized')) {
+      const player = document.getElementById('kv-music-player');
+      if (player && player.classList.contains('embed-expanded')) {
         window.kvPlayer?.toggleEmbedDock(true);
       }
       return;

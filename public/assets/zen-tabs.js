@@ -1835,8 +1835,8 @@ function renderSongsView(targetEl = null) {
                 <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" onerror="this.src='/icon.svg';this.classList.add('kv-is-fallback-icon');" />
               </div>
               <div style="min-width:0;flex:1;">
-                <div style="font-size:11px;font-weight:800;color:${idx === 0 ? 'var(--kv-gold, #f59e0b)' : 'var(--kv-accent, #1ed760)'};letter-spacing:0.05em;">
-                  ${idx === 0 ? '👑 #1 HOT SONG' : `#${idx + 1} CHART HIT`}
+                <div class="kv-mosaic-rank-badge" style="font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${idx === 0 ? 'var(--kv-gold, #f59e0b)' : 'var(--kv-accent, #1ed760)'};letter-spacing:0.04em;">
+                  ${idx === 0 ? '👑 #1 HOT HIT' : `#${idx + 1} CHART HIT`}
                 </div>
                 <div style="font-size:12.5px;font-weight:700;color:var(--kv-label-primary, #fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.title)}</div>
                 <div style="font-size:11px;color:var(--kv-label-secondary, #b3b3b3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(s.handle)} • 🎧 ${formatCompactCount(s.play_count)}</div>
@@ -1865,7 +1865,7 @@ function renderSongsView(targetEl = null) {
 
         <div class="kv-zen-toolbar-right">
           <select id="kv-songs-creator-select" class="kv-zen-select" aria-label="Filter by Creator">
-            <option value="all" ${state.songCreator === 'all' ? 'selected' : ''}>All Creators ▾</option>
+            <option value="all" ${state.songCreator === 'all' ? 'selected' : ''}>All Creators</option>
             ${state.creators
               .map(
                 cr => `
