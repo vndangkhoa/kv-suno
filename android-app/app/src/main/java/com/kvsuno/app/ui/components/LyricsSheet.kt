@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -42,23 +43,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kvsuno.app.data.model.LyricLine
 import com.kvsuno.app.player.PlayerManager
-import com.kvsuno.app.ui.theme.SunoBase
-import com.kvsuno.app.ui.theme.SunoEmerald
-import com.kvsuno.app.ui.theme.SunoEmeraldMuted
-import com.kvsuno.app.ui.theme.SunoTextPrimary
-import com.kvsuno.app.ui.theme.SunoTextSubdued
-import com.kvsuno.app.ui.theme.SunoWhite08
-import com.kvsuno.app.ui.theme.YtmCaption02
-import com.kvsuno.app.ui.theme.YtmSubtitle01
-import com.kvsuno.app.ui.theme.YtmTitle03
+import com.kvsuno.app.ui.theme.KVSunoTheme
+import com.kvsuno.app.ui.theme.KVSunoType
+import com.kvsuno.app.ui.theme.LocalReducedMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +62,8 @@ fun LyricsSheet(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = KVSunoTheme.colors
+    val reducedMotion = LocalReducedMotion.current
     val listState = rememberLazyListState()
     val isSynced = lyrics.any { it.time > 0.0 }
     val currentPositionSeconds = currentPositionMs / 1000.0
@@ -85,16 +80,16 @@ fun LyricsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SunoBase,
-        contentColor = SunoTextPrimary,
-        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        containerColor = colors.bgSecondary,
+        contentColor = colors.labelPrimary,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 40.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(SunoTextPrimary.copy(alpha = 0.3f))
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(colors.labelTertiary.copy(alpha = 0.45f))
             )
         }
     ) {
@@ -114,8 +109,8 @@ fun LyricsSheet(
             ) {
                 Text(
                     text = "Lyrics & Structure",
-                    style = YtmTitle03,
-                    color = SunoTextPrimary
+                    style = KVSunoType.title2,
+                    color = colors.labelPrimary
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (lyrics.isNotEmpty()) {
@@ -127,26 +122,28 @@ fun LyricsSheet(
                                 Toast.makeText(context, "Copied full lyrics", Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Text("Copy", color = SunoEmerald, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Copy",
+                                style = KVSunoType.headline,
+                                color = colors.accent
+                            )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = YtmIcons.CloseX24,
-                            contentDescription = "Close",
-                            tint = SunoTextPrimary,
-                            modifier = Modifier.size(24.dp)
+                            contentDescription = "Close lyrics",
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(SunoWhite08)
-            )
+            HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
 
             if (lyrics.isEmpty()) {
                 Box(
@@ -158,8 +155,8 @@ fun LyricsSheet(
                 ) {
                     Text(
                         text = "Loading Suno prompt lyrics...",
-                        style = YtmSubtitle01,
-                        color = SunoTextSubdued
+                        style = KVSunoType.body,
+                        color = colors.labelSecondary
                     )
                 }
             } else {
@@ -179,52 +176,44 @@ fun LyricsSheet(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = SunoEmeraldMuted
+                                    color = colors.accentSoft
                                 ) {
                                     Text(
                                         text = line.text,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = SunoEmerald,
+                                        style = KVSunoType.monoCode.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = colors.accent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                             } else {
                                 val isActive = isSynced && index == activeIndex
+                                val targetColor = when {
+                                    !isSynced -> colors.labelPrimary
+                                    isActive -> colors.accent
+                                    else -> colors.labelSecondary
+                                }
                                 val lineColor by animateColorAsState(
-                                    targetValue = when {
-                                        !isSynced -> SunoTextPrimary.copy(alpha = 0.9f)
-                                        isActive -> SunoEmerald
-                                        else -> SunoTextPrimary.copy(alpha = 0.45f)
-                                    },
-                                    animationSpec = tween(durationMillis = 180),
+                                    targetValue = targetColor,
+                                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
                                     label = "lyricLineColor"
                                 )
 
                                 Text(
                                     text = line.text,
                                     style = if (isActive) {
-                                        TextStyle(
-                                            fontFamily = FontFamily.SansSerif,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 22.sp,
-                                            lineHeight = 30.sp
-                                        )
+                                        KVSunoType.title2.copy(lineHeight = 28.sp)
                                     } else {
-                                        TextStyle(
-                                            fontFamily = FontFamily.SansSerif,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 17.sp,
-                                            lineHeight = 25.sp
-                                        )
+                                        KVSunoType.title3.copy(fontWeight = FontWeight.Medium, lineHeight = 25.sp)
                                     },
                                     color = lineColor,
                                     textAlign = TextAlign.Start,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable(enabled = isSynced && line.time > 0.0) {
                                             PlayerManager.seekTo((line.time * 1000).toLong().coerceAtLeast(0L))
                                         }
@@ -241,7 +230,7 @@ fun LyricsSheet(
                             .height(16.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(SunoBase, Color.Transparent)
+                                    colors = listOf(colors.bgSecondary, Color.Transparent)
                                 )
                             )
                     )
@@ -253,7 +242,7 @@ fun LyricsSheet(
                             .height(24.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, SunoBase)
+                                    colors = listOf(Color.Transparent, colors.bgSecondary)
                                 )
                             )
                     )
@@ -263,8 +252,8 @@ fun LyricsSheet(
 
                 Text(
                     text = "Source: Suno Prompt DNA • KV Suno",
-                    style = YtmCaption02,
-                    color = SunoTextSubdued,
+                    style = KVSunoType.caption1,
+                    color = colors.labelTertiary,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                 )
             }

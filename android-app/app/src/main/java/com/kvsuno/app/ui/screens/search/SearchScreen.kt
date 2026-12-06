@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,41 +56,30 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.kvsuno.app.data.api.DirectSunoClient
 import com.kvsuno.app.data.model.CreatorHit
 import com.kvsuno.app.data.model.Track
 import com.kvsuno.app.data.repository.MusicRepository
 import com.kvsuno.app.player.PlayerManager
 import com.kvsuno.app.ui.adaptive.LocalWindowState
-import com.kvsuno.app.ui.adaptive.WidthClass
-import com.kvsuno.app.ui.components.TrackCardSquare
+import com.kvsuno.app.ui.components.AcousticArtwork
+import com.kvsuno.app.ui.components.AppleFilterChip
+import com.kvsuno.app.ui.components.AppleSectionHeader
+import com.kvsuno.app.ui.components.LocalBottomChromePadding
+import com.kvsuno.app.ui.components.StudioSectionCard
 import com.kvsuno.app.ui.components.TrackListItem
 import com.kvsuno.app.ui.components.YtmIcons
+import com.kvsuno.app.ui.components.appleClickable
+import com.kvsuno.app.ui.components.appleHoverFocus
 import com.kvsuno.app.ui.components.formatCompactNumber
-import com.kvsuno.app.ui.theme.SunoBase
-import com.kvsuno.app.ui.theme.SunoElevated
-import com.kvsuno.app.ui.theme.SunoEmerald
-import com.kvsuno.app.ui.theme.SunoEmeraldMuted
-import com.kvsuno.app.ui.theme.SunoPureBlack
-import com.kvsuno.app.ui.theme.SunoTextPrimary
-import com.kvsuno.app.ui.theme.SunoTextSubdued
-import com.kvsuno.app.ui.theme.SunoTinted
-import com.kvsuno.app.ui.theme.SunoWhite08
-import com.kvsuno.app.ui.theme.SunoWhite10
-import com.kvsuno.app.ui.theme.YouTubeSansFontFamily
-import com.kvsuno.app.ui.theme.YtmDisplay02
-import com.kvsuno.app.ui.theme.YtmSubtitle01
+import com.kvsuno.app.ui.theme.KVSunoTheme
+import com.kvsuno.app.ui.theme.KVSunoType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,20 +87,18 @@ import kotlinx.coroutines.launch
 private data class ExploreMoodTile(
     val label: String,
     val query: String,
-    val stripeColor: Color
+    val dotColor: Color
 )
 
 private val exploreMoodTiles = listOf(
-    ExploreMoodTile("V-Pop Ballad", "v-pop", Color(0xFF1ED760)),
-    ExploreMoodTile("Folk Trap", "folk trap", Color(0xFFFFB300)),
-    ExploreMoodTile("Bolero Trữ Tình", "bolero", Color(0xFF3EA6FF)),
-    ExploreMoodTile("Vinahouse Club", "vinahouse", Color(0xFFFF4E45)),
-    ExploreMoodTile("Sapa Lo-Fi Chill", "lo-fi", Color(0xFFAB47BC)),
-    ExploreMoodTile("Cinematic Epic", "cinematic", Color(0xFF26A69A)),
-    ExploreMoodTile("80s Synthwave", "synthwave", Color(0xFFEC407A)),
-    ExploreMoodTile("Acoustic Đà Lạt", "acoustic", Color(0xFF66BB6A)),
-    ExploreMoodTile("Rap & Drill", "rap", Color(0xFFFF7043)),
-    ExploreMoodTile("Đàn Tranh / Sáo", "dan tranh", Color(0xFF5C6BC0))
+    ExploreMoodTile("V-Pop Ballad", "v-pop", Color(0xFF0A7B3E)),
+    ExploreMoodTile("Folk Trap", "folk trap", Color(0xFFD97706)),
+    ExploreMoodTile("Bolero Trữ Tình", "bolero", Color(0xFF2563EB)),
+    ExploreMoodTile("Vinahouse Club", "vinahouse", Color(0xFFDC2626)),
+    ExploreMoodTile("Sapa Lo-Fi Chill", "lo-fi", Color(0xFF9333EA)),
+    ExploreMoodTile("Cinematic Epic", "cinematic", Color(0xFF0D9488)),
+    ExploreMoodTile("80s Synthwave", "synthwave", Color(0xFFDB2777)),
+    ExploreMoodTile("Acoustic Đà Lạt", "acoustic", Color(0xFF16A34A))
 )
 
 private val searchFilterTabs = listOf("All", "Songs", "Creators", "Style DNA")
@@ -126,7 +111,9 @@ fun SearchScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = KVSunoTheme.colors
     val windowState = LocalWindowState.current
+    val bottomPadding = LocalBottomChromePadding.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
@@ -257,66 +244,60 @@ fun SearchScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SunoPureBlack)
+            .background(colors.bgPrimary)
     ) {
         if (!showingSearchMode) {
             LazyColumn(
                 state = exploreListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp)
+                contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
                 item {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .then(if (windowState.useDesktopShell) Modifier else Modifier.statusBarsPadding())
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
                         Text(
-                            text = "Explore & Creators",
-                            style = TextStyle(
-                                fontFamily = YouTubeSansFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp,
-                                letterSpacing = (-0.04).em,
-                                color = SunoTextPrimary
-                            )
+                            text = "Explore",
+                            style = KVSunoType.largeTitle,
+                            color = colors.labelPrimary
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(23.dp))
-                                .background(SunoTinted)
-                                .border(1.dp, SunoWhite08, RoundedCornerShape(23.dp))
-                                .clickable { isSearchActive = true }
-                                .padding(horizontal = 14.dp),
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.bgTertiary)
+                                .appleClickable(RoundedCornerShape(14.dp)) { isSearchActive = true }
+                                .padding(start = 14.dp, end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = YtmIcons.SearchOutline,
                                 contentDescription = "Search",
-                                tint = SunoEmerald,
+                                tint = colors.labelSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Search tracks, @creators, or Style DNA...",
-                                fontSize = 14.sp,
-                                color = SunoTextSubdued,
+                                text = "Search tracks, @creators, or Style DNA",
+                                style = KVSunoType.body,
+                                color = colors.labelTertiary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
                                 onClick = { startVoiceSearch() },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(44.dp).appleHoverFocus(CircleShape)
                             ) {
                                 Icon(
                                     imageVector = YtmIcons.Mic24,
                                     contentDescription = "Voice search",
-                                    tint = SunoTextPrimary,
+                                    tint = colors.labelSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -324,31 +305,27 @@ fun SearchScreen(
                     }
                 }
 
-                // Quick Navigation Buttons
+                // Quick Jump Pills
                 item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        SunoExploreNavButton(
-                            label = "Hot Charts",
+                        ExploreShortcutPill(
+                            label = "Top Charts",
                             icon = YtmIcons.Album24,
-                            onClick = {
-                                coroutineScope.launch { exploreListState.animateScrollToItem(5) }
-                            },
+                            onClick = { coroutineScope.launch { exploreListState.animateScrollToItem(5) } },
                             modifier = Modifier.weight(1f)
                         )
-                        SunoExploreNavButton(
-                            label = "32 Creators",
+                        ExploreShortcutPill(
+                            label = "Creators",
                             icon = YtmIcons.PersonAudio24,
-                            onClick = {
-                                coroutineScope.launch { exploreListState.animateScrollToItem(3) }
-                            },
+                            onClick = { coroutineScope.launch { exploreListState.animateScrollToItem(3) } },
                             modifier = Modifier.weight(1f)
                         )
-                        SunoExploreNavButton(
+                        ExploreShortcutPill(
                             label = "Studio",
                             icon = YtmIcons.Spark24,
                             onClick = onNavigateStudio,
@@ -358,71 +335,70 @@ fun SearchScreen(
                 }
 
                 // Recent Searches
-                item {
-                    if (recentSearches.isNotEmpty()) {
+                if (recentSearches.isNotEmpty()) {
+                    item {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .padding(top = 14.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Quick Searches",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SunoTextSubdued
+                                    style = KVSunoType.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.labelSecondary
                                 )
-                                Text(
-                                    text = "Clear",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SunoEmerald,
+                                Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
+                                        .heightIn(min = 36.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable { recentSearches = emptyList() }
-                                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                                )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Clear",
+                                        style = KVSunoType.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.accent
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 items(recentSearches) { itemQuery ->
-                                    Surface(
+                                    AppleFilterChip(
+                                        label = itemQuery,
+                                        isSelected = false,
                                         onClick = {
                                             isSearchActive = true
                                             query = itemQuery
                                             performSearch(itemQuery, dismissKeyboard = true, saveRecent = true)
-                                        },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = SunoElevated,
-                                        border = BorderStroke(1.dp, SunoWhite08)
-                                    ) {
-                                        Text(
-                                            text = itemQuery,
-                                            fontSize = 13.sp,
-                                            color = SunoTextPrimary,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                        )
-                                    }
+                                        }
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                // Community Creators Showcase
+                // Creators Showcase
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Vietnamese & Global Suno Creators",
-                        style = YtmDisplay02,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    Spacer(modifier = Modifier.height(22.dp))
+                    AppleSectionHeader(
+                        title = "Creators Showcase",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(browseCreators.take(24)) { creator ->
@@ -434,46 +410,45 @@ fun SearchScreen(
                                         "${creator.bestName} • ${creator.styleFocus}"
                                     )
                                 },
-                                shape = RoundedCornerShape(10.dp),
-                                color = SunoElevated,
-                                border = BorderStroke(1.dp, SunoWhite08),
-                                modifier = Modifier.width(176.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.bgSecondary,
+                                border = BorderStroke(0.5.dp, colors.separator),
+                                modifier = Modifier
+                                    .width(190.dp)
+                                    .appleHoverFocus(RoundedCornerShape(16.dp))
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(
-                                            model = creator.bestAvatar.ifBlank { creator.topSongs.firstOrNull()?.coverUrl.orEmpty() },
-                                            contentDescription = creator.bestName,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(CircleShape)
-                                                .background(SunoBase)
+                                        AcousticArtwork(
+                                            imageUrl = creator.bestAvatar.ifBlank { creator.topSongs.firstOrNull()?.coverUrl.orEmpty() },
+                                            title = creator.bestName,
+                                            seedKey = creator.cleanHandle,
+                                            shape = CircleShape,
+                                            modifier = Modifier.size(44.dp)
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = creator.bestName,
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = SunoTextPrimary,
+                                                style = KVSunoType.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.labelPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "@${creator.cleanHandle}",
-                                                fontSize = 11.5.sp,
-                                                color = SunoEmerald,
+                                                style = KVSunoType.caption1,
+                                                color = colors.accent,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     Text(
                                         text = creator.styleFocus.ifBlank { "Suno AI Producer" },
-                                        fontSize = 11.5.sp,
-                                        color = SunoTextSubdued,
+                                        style = KVSunoType.caption1,
+                                        color = colors.labelSecondary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -483,24 +458,19 @@ fun SearchScreen(
                     }
                 }
 
-                // Moods & Genres Grid (2 columns on phone, 3 columns on tablet/foldable)
+                // Moods & Genres Grid (Even columns: 2 Mobile/Foldable, 4 Tablet/Desktop)
                 item {
-                    Spacer(modifier = Modifier.height(22.dp))
-                    Text(
-                        text = "Genres & Acoustic DNA",
-                        style = YtmDisplay02,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    Spacer(modifier = Modifier.height(24.dp))
+                    AppleSectionHeader(
+                        title = "Genres & Acoustic DNA",
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
 
-                    val tileCols = when (windowState.widthClass) {
-                        WidthClass.Compact -> 2
-                        WidthClass.Medium -> 3
-                        WidthClass.Expanded -> 4
-                    }
+                    val tileCols = windowState.genreTileColumns
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         exploreMoodTiles.chunked(tileCols).forEach { rowTiles ->
@@ -509,35 +479,40 @@ fun SearchScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 rowTiles.forEach { tile ->
-                                    Row(
+                                    Surface(
+                                        onClick = {
+                                            isSearchActive = true
+                                            query = tile.query
+                                            activeFilterTab = "All"
+                                            performSearch(tile.query, dismissKeyboard = true, saveRecent = true)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = colors.bgSecondary,
+                                        border = BorderStroke(0.5.dp, colors.separator),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(SunoElevated)
-                                            .clickable {
-                                                isSearchActive = true
-                                                query = tile.query
-                                                activeFilterTab = "All"
-                                                performSearch(tile.query, dismissKeyboard = true, saveRecent = true)
-                                            },
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .heightIn(min = 54.dp)
+                                            .appleHoverFocus(RoundedCornerShape(14.dp))
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(6.dp)
-                                                .height(48.dp)
-                                                .background(tile.stripeColor)
-                                        )
-                                        Text(
-                                            text = tile.label,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = SunoTextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(tile.dotColor)
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Text(
+                                                text = tile.label,
+                                                style = KVSunoType.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.labelPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                                 repeat(tileCols - rowTiles.size) {
@@ -548,26 +523,57 @@ fun SearchScreen(
                     }
                 }
 
-                // Trending Vietnamese Suno Hits
+                // Trending Vietnamese AI Tracks
                 if (browseTracks.isNotEmpty()) {
                     item {
-                        Spacer(modifier = Modifier.height(22.dp))
-                        Text(
-                            text = "Trending Nhạc Việt AI",
-                            style = YtmDisplay02,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        Spacer(modifier = Modifier.height(26.dp))
+                        AppleSectionHeader(
+                            title = "Trending Nhạc Việt AI",
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                         )
                     }
-                    val slice = browseTracks.take(15)
-                    itemsIndexed(slice) { index, track ->
-                        TrackListItem(
-                            track = track,
-                            rankNumber = index + 1,
-                            onTrackClick = { PlayerManager.playTrack(track, slice) },
-                            isLiked = likedIds.contains(track.id),
-                            onLikeClick = { PlayerManager.toggleLike(track.id) },
-                            onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
-                        )
+                    val slice = browseTracks.take(16)
+                    val colCount = windowState.chartColumns
+                    if (colCount == 1) {
+                        itemsIndexed(slice) { index, track ->
+                            TrackListItem(
+                                track = track,
+                                rankNumber = index + 1,
+                                onTrackClick = { PlayerManager.playTrack(track, slice) },
+                                isLiked = likedIds.contains(track.id),
+                                onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                                showDivider = index < slice.lastIndex
+                            )
+                        }
+                    } else {
+                        val rows = slice.chunked(colCount)
+                        itemsIndexed(rows) { rowIdx, rowTracks ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                rowTracks.forEachIndexed { colIdx, track ->
+                                    val rank = rowIdx * colCount + colIdx + 1
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        TrackListItem(
+                                            track = track,
+                                            rankNumber = rank,
+                                            onTrackClick = { PlayerManager.playTrack(track, slice) },
+                                            isLiked = likedIds.contains(track.id),
+                                            onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                            onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
+                                        )
+                                    }
+                                }
+                                repeat(colCount - rowTracks.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -576,22 +582,22 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SunoBase)
-                    .statusBarsPadding()
+                    .background(colors.bgSecondary)
+                    .then(if (windowState.useDesktopShell) Modifier else Modifier.statusBarsPadding())
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp),
+                        .height(58.dp)
+                        .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { exitActiveSearch() }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = YtmIcons.ArrowLeft24,
                             contentDescription = "Back",
-                            tint = SunoTextPrimary,
-                            modifier = Modifier.size(24.dp)
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
@@ -604,8 +610,8 @@ fun SearchScreen(
                         if (query.isEmpty()) {
                             Text(
                                 text = "Search tracks, @creators, or tags",
-                                fontSize = 17.sp,
-                                color = SunoTextSubdued,
+                                style = KVSunoType.body,
+                                color = colors.labelTertiary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -627,8 +633,8 @@ fun SearchScreen(
                                 }
                             },
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 17.sp, color = SunoTextPrimary),
-                            cursorBrush = SolidColor(SunoEmerald),
+                            textStyle = KVSunoType.body.copy(color = colors.labelPrimary),
+                            cursorBrush = SolidColor(colors.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
                                 onSearch = { performSearch(query, dismissKeyboard = true, saveRecent = true) }
@@ -648,54 +654,40 @@ fun SearchScreen(
                                 songs = emptyList()
                                 creators = emptyList()
                             },
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = YtmIcons.CloseX24,
                                 contentDescription = "Clear search",
-                                tint = SunoTextPrimary,
-                                modifier = Modifier.size(22.dp)
+                                tint = colors.labelSecondary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    IconButton(onClick = { startVoiceSearch() }, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = { startVoiceSearch() }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = YtmIcons.Mic24,
                             contentDescription = "Voice search",
-                            tint = SunoTextPrimary,
-                            modifier = Modifier.size(22.dp)
+                            tint = colors.labelSecondary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-                HorizontalDivider(thickness = 1.dp, color = SunoWhite10)
+                HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
             }
 
             if (query.isNotEmpty()) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(searchFilterTabs) { tab ->
-                        val isSelected = activeFilterTab == tab
-                        Surface(
-                            onClick = { activeFilterTab = tab },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isSelected) SunoEmerald else SunoWhite10,
-                            border = if (isSelected) null else BorderStroke(1.dp, SunoWhite08),
-                            modifier = Modifier.heightIn(min = 32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                                Text(
-                                    text = tab,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) SunoPureBlack else SunoTextPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
+                        AppleFilterChip(
+                            label = tab,
+                            isSelected = activeFilterTab == tab,
+                            onClick = { activeFilterTab = tab }
+                        )
                     }
                 }
             }
@@ -704,43 +696,43 @@ fun SearchScreen(
                 query.isEmpty() -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(vertical = 8.dp)
+                        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)
                     ) {
                         items(recentSearches) { itemQuery ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
-                                    .clickable {
+                                    .heightIn(min = 50.dp)
+                                    .appleClickable(RoundedCornerShape(8.dp)) {
                                         query = itemQuery
                                         performSearch(itemQuery, dismissKeyboard = true, saveRecent = true)
                                     }
-                                    .padding(horizontal = 16.dp),
+                                    .padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = YtmIcons.SearchOutline,
                                     contentDescription = null,
-                                    tint = SunoTextSubdued,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = colors.labelSecondary,
+                                    modifier = Modifier.size(19.dp)
                                 )
-                                Spacer(modifier = Modifier.width(16.dp))
+                                Spacer(modifier = Modifier.width(14.dp))
                                 Text(
                                     text = itemQuery,
-                                    fontSize = 15.sp,
-                                    color = SunoTextPrimary,
+                                    style = KVSunoType.body,
+                                    color = colors.labelPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
                                     onClick = { recentSearches = recentSearches - itemQuery },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Icon(
                                         imageVector = YtmIcons.CloseX24,
                                         contentDescription = "Remove",
-                                        tint = SunoTextSubdued,
+                                        tint = colors.labelTertiary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -750,14 +742,15 @@ fun SearchScreen(
                 }
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = SunoEmerald, strokeWidth = 2.5.dp)
+                        CircularProgressIndicator(color = colors.accent, strokeWidth = 2.5.dp)
                     }
                 }
                 songs.isEmpty() && creators.isEmpty() && matchingWikiTags.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "No results found for \"$query\". Try searching a @handle like @futurescall or a genre tag.",
-                            style = YtmSubtitle01,
+                            text = "No results found for \"$query\". Try a @creator handle or genre tag.",
+                            style = KVSunoType.body,
+                            color = colors.labelSecondary,
                             modifier = Modifier.padding(24.dp)
                         )
                     }
@@ -765,53 +758,49 @@ fun SearchScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 28.dp)
+                        contentPadding = PaddingValues(bottom = bottomPadding)
                     ) {
                         if ((activeFilterTab == "All" || activeFilterTab == "Creators") && creators.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Creators",
-                                    style = YtmDisplay02,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                AppleSectionHeader(
+                                    title = "Creators",
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                                 )
                             }
                             items(creators) { creator ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .appleClickable(RoundedCornerShape(10.dp)) {
                                             onArtistClick(
                                                 creator.cleanHandle,
                                                 creator.bestAvatar,
                                                 "${creator.bestName} • ${creator.styleFocus}"
                                             )
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        .padding(horizontal = 20.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    AsyncImage(
-                                        model = creator.bestAvatar.ifBlank { creator.topSongs.firstOrNull()?.coverUrl.orEmpty() },
-                                        contentDescription = creator.bestName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(50.dp)
-                                            .clip(CircleShape)
-                                            .background(SunoElevated)
+                                    AcousticArtwork(
+                                        imageUrl = creator.bestAvatar.ifBlank { creator.topSongs.firstOrNull()?.coverUrl.orEmpty() },
+                                        title = creator.bestName,
+                                        seedKey = creator.cleanHandle,
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(48.dp)
                                     )
                                     Spacer(modifier = Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = creator.bestName,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = SunoTextPrimary,
+                                            style = KVSunoType.headline,
+                                            color = colors.labelPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "@${creator.cleanHandle} • ${formatCompactNumber(creator.totalPlays)} plays",
-                                            fontSize = 13.sp,
-                                            color = SunoTextSubdued,
+                                            style = KVSunoType.footnote,
+                                            color = colors.labelSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -822,50 +811,53 @@ fun SearchScreen(
 
                         if ((activeFilterTab == "All" || activeFilterTab == "Style DNA") && matchingWikiTags.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Sound Wiki Style DNA",
-                                    style = YtmDisplay02,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                AppleSectionHeader(
+                                    title = "Sound Wiki Style DNA",
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                                 )
                             }
                             items(matchingWikiTags) { tag ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            musicRepo.addStudioTag(tag.promptSnippet)
-                                            Toast.makeText(context, "Added '${tag.name}' to Prompt Studio", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                StudioSectionCard(
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    contentPadding = 12.dp
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${tag.name} (${tag.category})",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = SunoTextPrimary
-                                        )
-                                        Text(
-                                            text = tag.promptSnippet,
-                                            fontSize = 12.sp,
-                                            color = SunoTextSubdued,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = SunoEmeraldMuted
-                                    ) {
-                                        Text(
-                                            text = "+ Studio",
-                                            color = SunoEmerald,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${tag.name} (${tag.category})",
+                                                style = KVSunoType.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.labelPrimary
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = tag.promptSnippet,
+                                                style = KVSunoType.monoCode,
+                                                color = colors.labelSecondary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Surface(
+                                            onClick = {
+                                                musicRepo.addStudioTag(tag.promptSnippet)
+                                                Toast.makeText(context, "Added '${tag.name}' to Prompt Studio", Toast.LENGTH_SHORT).show()
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = colors.accentSoft,
+                                            modifier = Modifier.heightIn(min = 36.dp)
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "+ Studio",
+                                                    style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -873,20 +865,49 @@ fun SearchScreen(
 
                         if ((activeFilterTab == "All" || activeFilterTab == "Songs") && songs.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Songs (${songs.size})",
-                                    style = YtmDisplay02,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                AppleSectionHeader(
+                                    title = "Songs (${songs.size})",
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                                 )
                             }
-                            items(songs) { track ->
-                                TrackListItem(
-                                    track = track,
-                                    onTrackClick = { PlayerManager.playTrack(track, songs) },
-                                    isLiked = likedIds.contains(track.id),
-                                    onLikeClick = { PlayerManager.toggleLike(track.id) },
-                                    onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
-                                )
+                            val cols = windowState.chartColumns
+                            if (cols == 1) {
+                                itemsIndexed(songs) { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        onTrackClick = { PlayerManager.playTrack(track, songs) },
+                                        isLiked = likedIds.contains(track.id),
+                                        onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                        onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                        modifier = Modifier.padding(horizontal = 6.dp),
+                                        showDivider = idx < songs.lastIndex
+                                    )
+                                }
+                            } else {
+                                val rows = songs.chunked(cols)
+                                itemsIndexed(rows) { _, rowTracks ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        rowTracks.forEach { track ->
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                TrackListItem(
+                                                    track = track,
+                                                    onTrackClick = { PlayerManager.playTrack(track, songs) },
+                                                    isLiked = likedIds.contains(track.id),
+                                                    onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                                    onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
+                                                )
+                                            }
+                                        }
+                                        repeat(cols - rowTracks.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -897,37 +918,41 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SunoExploreNavButton(
+private fun ExploreShortcutPill(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = KVSunoTheme.colors
+    val shape = RoundedCornerShape(14.dp)
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = SunoElevated,
-        border = BorderStroke(1.dp, SunoWhite08),
-        modifier = modifier.heightIn(min = 60.dp)
+        shape = shape,
+        color = colors.bgSecondary,
+        border = BorderStroke(0.5.dp, colors.separator),
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .appleHoverFocus(shape)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.Start
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = SunoEmerald,
+                contentDescription = null,
+                tint = colors.accent,
                 modifier = Modifier.size(18.dp)
             )
+            Spacer(modifier = Modifier.width(7.dp))
             Text(
                 text = label,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = SunoTextPrimary,
+                style = KVSunoType.footnote.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.labelPrimary,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

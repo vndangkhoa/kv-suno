@@ -19,10 +19,10 @@ import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.CancellationException
 
 /**
- * Material 3 & Foldable Window Width Classes:
+ * Window Width Classes & Multi-Form-Factor Classification:
  * - Compact: < 600dp (phones, folded cover screens)
  * - Medium: 600..839dp (unfolded foldable portrait, compact tablets)
- * - Expanded: >= 840dp (tablets, unfolded foldable landscape)
+ * - Expanded: >= 840dp (tablets 840..1199dp, desktop >= 1200dp)
  */
 enum class WidthClass {
     Compact, Medium, Expanded;
@@ -41,6 +41,8 @@ enum class WidthClass {
 
 enum class FoldPosture { Flat, Tabletop, Book }
 
+enum class FormFactor { Mobile, Foldable, Tablet, Desktop }
+
 data class WindowState(
     val widthClass: WidthClass = WidthClass.Compact,
     val widthDp: Int = 360,
@@ -56,10 +58,43 @@ data class WindowState(
     val isLandscape: Boolean get() = widthDp > heightDp
     val isTabletop: Boolean get() = foldPosture == FoldPosture.Tabletop
     val isBook: Boolean get() = foldPosture == FoldPosture.Book
+
+    val isDesktop: Boolean get() = widthDp >= 1200 && !isTabletop && !isBook
+    val isTablet: Boolean get() = widthDp in 840..1199 && !isTabletop && !isBook
+    val isFoldableUnfolded: Boolean get() = widthClass == WidthClass.Medium || isTabletop || isBook
+
+    val formFactor: FormFactor
+        get() = when {
+            isDesktop -> FormFactor.Desktop
+            isTabletop || isBook || widthClass == WidthClass.Medium -> FormFactor.Foldable
+            widthClass == WidthClass.Expanded -> FormFactor.Tablet
+            else -> FormFactor.Mobile
+        }
+
+    val useDesktopShell: Boolean get() = isDesktop
+    val useSidebarNavigation: Boolean get() = widthDp >= 960 && !isTabletop
     val useNavigationRail: Boolean get() = (isWide && isLandscape) || widthClass == WidthClass.Expanded
     val isFoldablePortraitWatch: Boolean get() = isWide && !isLandscape && !isBook
     val isLandscapeTwoPaneWatch: Boolean
         get() = (isWide && isLandscape) || isBook || (isLandscape && widthDp >= 520 && heightDp < 480)
+    val useSplitPane: Boolean
+        get() = isLandscapeTwoPaneWatch || widthClass == WidthClass.Expanded || isBook
+
+    /**
+     * Always use an even column count on foldable / tablet / desktop so cards never straddle
+     * a physical hinge crease (per designing-for-iphone-duo.md › Reserved regions).
+     */
+    val chartColumns: Int
+        get() = when {
+            isCompact -> 1
+            else -> 2
+        }
+
+    val genreTileColumns: Int
+        get() = when {
+            widthDp >= 840 && !isBook -> 4
+            else -> 2
+        }
 }
 
 val LocalWidthClass = compositionLocalOf { WidthClass.Compact }
@@ -108,7 +143,20 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-fun ProvideWindowState(content: @Composable () -> Unit) {
+fun ProvideWindowState(
+    overrideState: WindowState? = null,
+    content: @Composable () -> Unit
+) {
+    if (overrideState != null) {
+        CompositionLocalProvider(
+            LocalWidthClass provides overrideState.widthClass,
+            LocalWindowState provides overrideState
+        ) {
+            content()
+        }
+        return
+    }
+
     val config = LocalConfiguration.current
     val widthDp = config.screenWidthDp
     val heightDp = config.screenHeightDp

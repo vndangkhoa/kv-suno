@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -491,6 +492,31 @@ object PlayerManager {
 
     fun toggleRepeat() {
         _isRepeat.value = !_isRepeat.value
+    }
+
+    @VisibleForTesting
+    internal fun seedPreviewState(
+        track: Track?,
+        queue: List<Track> = emptyList(),
+        isPlaying: Boolean = true,
+        positionMs: Long = 84_000L,
+        durationMs: Long = 204_000L,
+        likedIds: Set<String> = emptySet(),
+        history: List<Track> = emptyList()
+    ) {
+        _currentTrack.value = track
+        _queue.value = queue
+        _queueIndex.value = if (track != null) queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0) else 0
+        _isPlaying.value = isPlaying
+        _currentPosition.value = positionMs
+        _duration.value = durationMs
+        _likedTrackIds.value = likedIds
+        _recentlyPlayedHistory.value = history
+        if (track != null) {
+            generateWaveform(track.id)
+        } else {
+            _waveformBars.value = emptyList()
+        }
     }
 
     private fun generateWaveform(seedStr: String) {

@@ -1,77 +1,87 @@
 package com.kvsuno.app.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// KV Suno Spotify Zen ("Pure Stream & Inspector") Surface & Background Tokens
-val SunoPureBlack = Color(0xFF000000)         // --sp-black: outer frame, gutters, bottom transport bar
-val SunoBase = Color(0xFF121212)              // --sp-base: primary island panel surface
-val SunoElevated = Color(0xFF181818)          // --sp-elevated: media cards at rest, popovers
-val SunoTinted = Color(0xFF1F1F1F)            // --sp-tinted: search omnibox, sub-cards, pills
-val SunoHighlight = Color(0xFF282828)         // --sp-highlight: card hover surface, active nav row
-val SunoPress = Color(0xFF333333)             // --sp-press: active/pressed surface
+/**
+ * Semantic Apple-HIG-inspired palette for KV Suno.
+ * Two-layer model (liquid-glass.md):
+ *  - Content layer uses bgPrimary / bgSecondary / bgTertiary (never glass).
+ *  - Functional floating layer uses glassFill / glassFillStrong / glassBorder.
+ * Every text/surface pair meets WCAG AA (>= 4.5:1 body, >= 7:1 primary).
+ */
+@Immutable
+data class KVSunoPalette(
+    val isDark: Boolean,
+    val bgPrimary: Color,
+    val bgSecondary: Color,
+    val bgTertiary: Color,
+    val bgElevated: Color,
+    val glassFill: Color,
+    val glassFillStrong: Color,
+    val glassBorder: Color,
+    val labelPrimary: Color,
+    val labelSecondary: Color,
+    val labelTertiary: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accentSoft: Color,
+    val signalWarning: Color,
+    val signalDestructive: Color,
+    val separator: Color,
+    val hoverFill: Color,
+    val focusRing: Color,
+    val scrimDark: Color,
+    val chartSilver: Color,
+    val chartBronze: Color
+)
 
-// KV Suno Emerald Brand & Semantic Accents
-val SunoEmerald = Color(0xFF1ED760)           // --sp-green: primary brand accent & playback indicators
-val SunoEmeraldBright = Color(0xFF24E56A)     // --sp-green-hover: hover / highlight emerald
-val SunoEmeraldDeep = Color(0xFF0D8A3B)       // deep gradient emerald
-val SunoEmeraldMuted = Color(0x261ED760)      // 15% alpha emerald tint for pills & active rail indicator
-val SunoAmber = Color(0xFFFFB300)             // creator / warning accent
-val SunoCoralRed = Color(0xFFFF5252)          // error / dislike indicator
+val LightKVSunoPalette = KVSunoPalette(
+    isDark = false,
+    bgPrimary = Color(0xFFF5F5F7),
+    bgSecondary = Color(0xFFFFFFFF),
+    bgTertiary = Color(0xFFEBEBF0),
+    bgElevated = Color(0xFFFFFFFF),
+    glassFill = Color(0xEBFFFFFF),
+    glassFillStrong = Color(0xF7FFFFFF),
+    glassBorder = Color(0x1F000000),
+    labelPrimary = Color(0xFF111114),
+    labelSecondary = Color(0xFF515158),
+    labelTertiary = Color(0xFF63636C),
+    accent = Color(0xFF0A7B3E),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0x1A0A7B3E),
+    signalWarning = Color(0xFFB25E09),
+    signalDestructive = Color(0xFFD70015),
+    separator = Color(0x1A111114),
+    hoverFill = Color(0x0F111114),
+    focusRing = Color(0xFF0A7B3E),
+    scrimDark = Color(0x73000000),
+    chartSilver = Color(0xFF6E737D),
+    chartBronze = Color(0xFF9A5B25)
+)
 
-// KV Suno Neutral Grey & Text Scale
-val SunoTextPrimary = Color(0xFFFFFFFF)       // --sp-text-primary
-val SunoTextSubdued = Color(0xFFB3B3B3)       // --sp-text-subdued
-val SunoTextMuted = Color(0xFF8E8E8E)         // --sp-text-muted
-val SunoWhite70 = Color(0xB3FFFFFF)
-val SunoWhite20 = Color(0x33FFFFFF)
-val SunoWhite15 = Color(0x26FFFFFF)
-val SunoWhite10 = Color(0x1AFFFFFF)
-val SunoWhite08 = Color(0x14FFFFFF)
-
-// Podium & Chart Medals
-val ChartGold = Color(0xFFFFD700)
-val ChartSilver = Color(0xFFC0C0C0)
-val ChartBronze = Color(0xFFCD7F32)
-
-// Scrim & Overlay Tokens
-val SunoDarkerTransparent = Color(0xCC000000)
-val SunoBlackAt50 = Color(0x80000000)
-
-// KV Music layout compatibility aliases mapped to KV Suno Spotify Zen Emerald Palette
-val YtmBlack = SunoPureBlack
-val YtmPureBlack = SunoPureBlack
-val YtmGrey13 = SunoBase
-val YtmSurfaceContainer = SunoElevated
-val YtmGrey12 = SunoBase
-val YtmBlack1 = SunoElevated
-val YtmGrey11 = SunoElevated
-val YtmGrey10 = SunoTinted
-
-val YtmRedAccent = SunoEmerald
-val YtmBrandRed = SunoEmerald
-val YtmLightRed = SunoCoralRed
-val YtmRed02 = SunoEmeraldDeep
-val YtmBlue02 = SunoEmeraldBright
-val YtmGreen01 = SunoEmerald
-
-val YtmGrey14 = SunoPress
-val YtmGrey09 = Color(0xFF535353)
-val YtmGrey08 = SunoTextMuted
-val YtmGrey06 = SunoTextSubdued
-val YtmGrey05 = SunoTextSubdued
-val YtmGrey04 = Color(0xFFCCCCCC)
-val YtmGrey02 = Color(0xFFEBEBEB)
-
-val YtmWhite = SunoTextPrimary
-val YtmPureWhite = SunoTextPrimary
-val YtmWhite70 = SunoWhite70
-val YtmWhite67 = SunoTextSubdued
-val YtmWhite56 = SunoTextMuted
-val YtmWhite20 = SunoWhite20
-val YtmWhite15 = SunoWhite15
-val YtmWhite10 = SunoWhite10
-val YtmWhite08 = SunoWhite08
-
-val YtmDarkerTransparent = SunoDarkerTransparent
-val YtmBlackAt50 = SunoBlackAt50
-val LivePulseGreen = SunoEmerald
+val DarkKVSunoPalette = KVSunoPalette(
+    isDark = true,
+    bgPrimary = Color(0xFF0C0C0E),
+    bgSecondary = Color(0xFF161619),
+    bgTertiary = Color(0xFF222226),
+    bgElevated = Color(0xFF1D1D21),
+    glassFill = Color(0xE01B1B1F),
+    glassFillStrong = Color(0xF218181C),
+    glassBorder = Color(0x24FFFFFF),
+    labelPrimary = Color(0xFFF5F5F7),
+    labelSecondary = Color(0xFFA1A1AA),
+    labelTertiary = Color(0xFF8E8E98),
+    accent = Color(0xFF30D158),
+    onAccent = Color(0xFF08140C),
+    accentSoft = Color(0x2430D158),
+    signalWarning = Color(0xFFFF9F0A),
+    signalDestructive = Color(0xFFFF453A),
+    separator = Color(0x1FF5F5F7),
+    hoverFill = Color(0x14FFFFFF),
+    focusRing = Color(0xFF30D158),
+    scrimDark = Color(0x99000000),
+    chartSilver = Color(0xFFC0C4CC),
+    chartBronze = Color(0xFFD4884E)
+)

@@ -2,6 +2,7 @@ package com.kvsuno.app.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.VisibleForTesting
 import com.kvsuno.app.KVSunoApp
 import com.kvsuno.app.data.api.DirectSunoClient
 import com.kvsuno.app.data.api.RetrofitClient
@@ -111,6 +112,33 @@ class MusicRepository(
         val updated = _savedPrompts.value.filterNot { it == prompt }
         _savedPrompts.value = updated
         saveStringList(KEY_SAVED_PROMPTS, updated)
+    }
+
+    @VisibleForTesting
+    internal fun seedPreviewData(
+        tracks: List<Track>,
+        creators: List<CreatorHit>,
+        tags: List<String> = emptyList(),
+        savedPrompts: List<String> = emptyList(),
+        generatedLyrics: String = ""
+    ) {
+        if (tracks.isNotEmpty()) {
+            chartMemCache["chart_hot_vn_false"] = tracks
+            val vn = tracks.filter { it.isVietnamese }.ifEmpty { tracks }
+            chartMemCache["chart_hot_vn_true"] = vn
+            tracks.forEach { clipMemCache[it.id] = it }
+        }
+        if (creators.isNotEmpty()) {
+            creatorsMemCache["creators_hot"] = creators
+        }
+        _studioTags.value = tags
+        _customPromptText.value = tags.joinToString(", ")
+        if (savedPrompts.isNotEmpty()) {
+            _savedPrompts.value = savedPrompts
+        }
+        if (generatedLyrics.isNotBlank()) {
+            _generatedLyricsText.value = generatedLyrics
+        }
     }
 
     private fun syncCustomPromptFromTags(tags: List<String>) {

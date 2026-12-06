@@ -7,7 +7,6 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,12 +26,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -49,45 +51,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.kvsuno.app.data.model.Track
 import com.kvsuno.app.data.repository.AuthRepository
 import com.kvsuno.app.data.repository.MusicRepository
 import com.kvsuno.app.player.PlayerManager
+import com.kvsuno.app.ui.adaptive.LocalWindowState
+import com.kvsuno.app.ui.components.AcousticArtwork
+import com.kvsuno.app.ui.components.AppleFilterChip
+import com.kvsuno.app.ui.components.AppleSectionHeader
+import com.kvsuno.app.ui.components.LocalBottomChromePadding
+import com.kvsuno.app.ui.components.StudioSectionCard
 import com.kvsuno.app.ui.components.TrackListItem
 import com.kvsuno.app.ui.components.YtmIcons
-import com.kvsuno.app.ui.theme.SunoBase
-import com.kvsuno.app.ui.theme.SunoElevated
-import com.kvsuno.app.ui.theme.SunoEmerald
-import com.kvsuno.app.ui.theme.SunoEmeraldDeep
-import com.kvsuno.app.ui.theme.SunoEmeraldMuted
-import com.kvsuno.app.ui.theme.SunoPureBlack
-import com.kvsuno.app.ui.theme.SunoTextPrimary
-import com.kvsuno.app.ui.theme.SunoTextSubdued
-import com.kvsuno.app.ui.theme.SunoTinted
-import com.kvsuno.app.ui.theme.SunoWhite08
-import com.kvsuno.app.ui.theme.SunoWhite10
-import com.kvsuno.app.ui.theme.SunoWhite20
-import com.kvsuno.app.ui.theme.YouTubeSansFontFamily
-import com.kvsuno.app.ui.theme.YtmDisplay02
-import com.kvsuno.app.ui.theme.YtmSubtitle01
-import com.kvsuno.app.ui.theme.YtmTitle03
+import com.kvsuno.app.ui.components.appleClickable
+import com.kvsuno.app.ui.components.appleHoverFocus
+import com.kvsuno.app.ui.theme.KVSunoTheme
+import com.kvsuno.app.ui.theme.KVSunoType
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
 private val libraryFilterChips = listOf(
+    "All",
     "Playlists",
     "Songs",
     "Saved Prompts",
@@ -99,6 +91,15 @@ private enum class LibrarySortMode(val label: String) {
     RECENT_ACTIVITY("Recent activity"),
     TITLE_AZ("A–Z"),
     ARTIST_AZ("Creator")
+}
+
+private enum class LibraryMasterSection(val title: String, val subtitle: String) {
+    LIKED("Liked Songs", "Auto playlist"),
+    SAVED_PROMPTS("Saved Prompts", "Reusable Style DNA"),
+    DOWNLOADS("Offline Downloads", "Music/KV Suno"),
+    SONGS("All Songs", "History & liked tracks"),
+    CREATORS("Creators", "Producers in your library"),
+    PLAYLISTS("Custom Playlists", "Your curated sets")
 }
 
 private data class LocalUserPlaylist(
@@ -198,7 +199,10 @@ fun LibraryScreen(
     onPlaylistClick: (id: String, title: String, coverUrl: String, subtitle: String) -> Unit = { _, _, _, _ -> }
 ) {
     val context = LocalContext.current
-    val currentUser by authRepo.currentUser.collectAsState()
+    val colors = KVSunoTheme.colors
+    val windowState = LocalWindowState.current
+    val bottomPadding = LocalBottomChromePadding.current
+
     val likedIds by PlayerManager.likedTrackIds.collectAsState()
     val historyTracks by PlayerManager.recentlyPlayedHistory.collectAsState()
     val persistedDownloads by PlayerManager.downloadedTracks.collectAsState()
@@ -208,14 +212,14 @@ fun LibraryScreen(
     val queueTracks by PlayerManager.queue.collectAsState()
     val savedPrompts by musicRepo.savedPrompts.collectAsState()
 
-    var activeFilter by remember { mutableStateOf<String?>(null) }
+    var activeFilter by remember { mutableStateOf("All") }
     var sortMode by remember { mutableStateOf(LibrarySortMode.RECENT_ACTIVITY) }
+    var selectedMaster by remember { mutableStateOf(LibraryMasterSection.LIKED) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var showInlineFilter by remember { mutableStateOf(false) }
     var inlineFilterQuery by remember { mutableStateOf("") }
     var showLikedCollectionOnly by remember { mutableStateOf(false) }
-    var showScopeMenu by remember { mutableStateOf(false) }
 
     var userPlaylists by remember { mutableStateOf(loadLocalPlaylists(context)) }
 
@@ -279,75 +283,22 @@ fun LibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SunoPureBlack)
+            .background(colors.bgPrimary)
+            .then(if (windowState.useDesktopShell) Modifier else Modifier.statusBarsPadding())
     ) {
-        // 1. Top Bar
+        // 1. Clean Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { showScopeMenu = true }
-                        .padding(vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (activeFilter == "Downloads") "Downloads" else "Library",
-                        style = TextStyle(
-                            fontFamily = YouTubeSansFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
-                            letterSpacing = (-0.04).em,
-                            color = SunoTextPrimary
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = YtmIcons.ChevronDown18,
-                        contentDescription = "Switch library scope",
-                        tint = SunoTextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = showScopeMenu,
-                    onDismissRequest = { showScopeMenu = false },
-                    modifier = Modifier.background(SunoElevated)
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Library", color = SunoTextPrimary) },
-                        onClick = {
-                            activeFilter = null
-                            showLikedCollectionOnly = false
-                            showScopeMenu = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Saved Prompts", color = SunoEmerald) },
-                        onClick = {
-                            activeFilter = "Saved Prompts"
-                            showLikedCollectionOnly = false
-                            showScopeMenu = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Downloads", color = SunoTextPrimary) },
-                        onClick = {
-                            activeFilter = "Downloads"
-                            showLikedCollectionOnly = false
-                            showScopeMenu = false
-                        }
-                    )
-                }
-            }
+            Text(
+                text = "Library",
+                style = KVSunoType.largeTitle,
+                color = colors.labelPrimary
+            )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -362,60 +313,26 @@ fun LibraryScreen(
                             onNavigateSearch()
                         }
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
                 ) {
                     Icon(
                         imageVector = YtmIcons.SearchOutline,
-                        contentDescription = "Search library",
-                        tint = SunoTextPrimary,
-                        modifier = Modifier.size(22.dp)
+                        contentDescription = "Filter library",
+                        tint = if (showInlineFilter) colors.accent else colors.labelPrimary,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
 
                 IconButton(
                     onClick = { showCreatePlaylistDialog = true },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
                 ) {
                     Icon(
                         imageVector = YtmIcons.Add24,
                         contentDescription = "New playlist",
-                        tint = SunoTextPrimary,
+                        tint = colors.labelPrimary,
                         modifier = Modifier.size(22.dp)
                     )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { onNavigateSettings() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(SunoEmerald)
-                            .border(1.dp, SunoWhite20, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val initial = currentUser?.name?.firstOrNull()?.uppercaseChar()?.toString()
-                        if (initial != null) {
-                            Text(
-                                text = initial,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SunoPureBlack
-                            )
-                        } else {
-                            Icon(
-                                imageVector = YtmIcons.PersonAudio24,
-                                contentDescription = "Settings",
-                                tint = SunoPureBlack,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -424,39 +341,39 @@ fun LibraryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(SunoTinted)
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.bgTertiary)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = YtmIcons.SearchOutline,
                     contentDescription = null,
-                    tint = SunoTextSubdued,
+                    tint = colors.labelSecondary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (inlineFilterQuery.isEmpty()) {
-                        Text("Filter your library...", fontSize = 14.sp, color = SunoTextSubdued)
+                        Text("Filter your library...", style = KVSunoType.subheadline, color = colors.labelTertiary)
                     }
                     BasicTextField(
                         value = inlineFilterQuery,
                         onValueChange = { inlineFilterQuery = it },
                         singleLine = true,
-                        textStyle = TextStyle(fontSize = 14.sp, color = SunoTextPrimary),
-                        cursorBrush = SolidColor(SunoEmerald),
+                        textStyle = KVSunoType.subheadline.copy(color = colors.labelPrimary),
+                        cursorBrush = SolidColor(colors.accent),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (inlineFilterQuery.isNotEmpty()) {
-                    IconButton(onClick = { inlineFilterQuery = "" }, modifier = Modifier.size(28.dp)) {
+                    IconButton(onClick = { inlineFilterQuery = "" }, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = YtmIcons.CloseX24,
                             contentDescription = "Clear filter",
-                            tint = SunoTextSubdued,
+                            tint = colors.labelSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -464,382 +381,558 @@ fun LibraryScreen(
             }
         }
 
-        // 2. Filter Chip Bar
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(libraryFilterChips) { chip ->
-                val isSelected = activeFilter == chip
-                Surface(
-                    onClick = {
-                        activeFilter = if (isSelected) null else chip
-                        showLikedCollectionOnly = false
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isSelected) SunoEmerald else SunoWhite10,
-                    border = if (isSelected) null else BorderStroke(1.dp, SunoWhite08),
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                        Text(
-                            text = chip,
-                            fontSize = 13.5.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) SunoPureBlack else SunoTextPrimary
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Sort Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    val values = LibrarySortMode.entries
-                    sortMode = values[(sortMode.ordinal + 1) % values.size]
-                }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(imageVector = YtmIcons.Sort24, contentDescription = "Sort", tint = SunoTextPrimary, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = sortMode.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = SunoTextPrimary)
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(imageVector = YtmIcons.ChevronDown18, contentDescription = null, tint = SunoTextSubdued, modifier = Modifier.size(16.dp))
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 28.dp)
-        ) {
-            if (showLikedCollectionOnly) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "Liked Songs (${likedTracks.size})", style = YtmDisplay02)
-                        TextButton(onClick = { showLikedCollectionOnly = false }) {
-                            Text("All library", color = SunoEmerald, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                if (likedTracks.isEmpty()) {
-                    item {
-                        EmptyLibraryNotice("Tracks you like with the thumbs-up icon will appear here.")
-                    }
+        if (windowState.useSplitPane) {
+            // Adaptive Master-Detail Split View for Tablet, Desktop & Foldable Book
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                val masterWidth = if (windowState.isBook && windowState.hingeStartDp > 220f) {
+                    (windowState.hingeStartDp - 84f).coerceIn(220f, 340f).dp
                 } else {
-                    items(likedTracks) { track ->
-                        TrackListItem(
-                            track = track,
-                            onTrackClick = { PlayerManager.playTrack(track, likedTracks) },
-                            isLiked = true,
-                            onLikeClick = { PlayerManager.toggleLike(track.id) },
-                            onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
-                        )
-                    }
+                    290.dp
                 }
-            } else {
-                // Liked Songs & User Playlists
-                if (activeFilter == null || activeFilter == "Playlists") {
-                    item {
+
+                LazyColumn(
+                    modifier = Modifier
+                        .width(masterWidth)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 8.dp, bottom = bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(LibraryMasterSection.entries) { section ->
+                        val isSelected = selectedMaster == section
+                        val countText = when (section) {
+                            LibraryMasterSection.LIKED -> "${likedTracks.size}"
+                            LibraryMasterSection.SAVED_PROMPTS -> "${savedPrompts.size}"
+                            LibraryMasterSection.DOWNLOADS -> "${displayedDownloads.size}"
+                            LibraryMasterSection.SONGS -> "${displayedSongs.size}"
+                            LibraryMasterSection.CREATORS -> "${creatorGroups.size}"
+                            LibraryMasterSection.PLAYLISTS -> "${userPlaylists.size}"
+                        }
+                        val shape = RoundedCornerShape(12.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showLikedCollectionOnly = true }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .heightIn(min = 52.dp)
+                                .clip(shape)
+                                .background(if (isSelected) colors.accentSoft else Color.Transparent)
+                                .appleClickable(shape) { selectedMaster = section }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        Brush.linearGradient(colors = listOf(SunoEmeraldDeep, SunoEmerald))
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = YtmIcons.ThumbUpFilled,
-                                    contentDescription = "Liked Songs",
-                                    tint = SunoPureBlack,
-                                    modifier = Modifier.size(22.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = section.title,
+                                    style = KVSunoType.headline,
+                                    color = if (isSelected) colors.accent else colors.labelPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = section.subtitle,
+                                    style = KVSunoType.caption1,
+                                    color = colors.labelSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Liked Songs", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SunoTextPrimary)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(YtmIcons.Pin24, contentDescription = null, tint = SunoEmerald, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (likedTracks.isEmpty()) "Auto playlist" else "Auto playlist • ${likedTracks.size} songs",
-                                        fontSize = 13.sp,
-                                        color = SunoTextSubdued
-                                    )
-                                }
-                            }
-                            if (likedTracks.isNotEmpty()) {
-                                IconButton(onClick = { PlayerManager.playTrack(likedTracks.first(), likedTracks) }) {
-                                    Icon(YtmIcons.PlayCircle24, contentDescription = "Play Liked", tint = SunoEmerald, modifier = Modifier.size(26.dp))
-                                }
-                            }
-                        }
-                    }
-
-                    items(userPlaylists) { playlist ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (playlist.tracks.isNotEmpty()) {
-                                        PlayerManager.playTrack(playlist.tracks.first(), playlist.tracks)
-                                    } else {
-                                        onPlaylistClick(playlist.id, playlist.name, playlist.coverUrl, "Playlist")
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(SunoElevated),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) colors.accent else colors.bgTertiary
                             ) {
-                                if (playlist.coverUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = playlist.coverUrl,
-                                        contentDescription = playlist.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(YtmIcons.Mix24, contentDescription = null, tint = SunoEmerald, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(playlist.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = SunoTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Playlist • ${playlist.tracks.size} songs", fontSize = 13.sp, color = SunoTextSubdued)
-                            }
-                            IconButton(
-                                onClick = {
-                                    val updated = userPlaylists.filterNot { it.id == playlist.id }
-                                    userPlaylists = updated
-                                    saveLocalPlaylists(context, updated)
-                                }
-                            ) {
-                                Icon(YtmIcons.CloseX24, contentDescription = "Remove", tint = SunoTextSubdued, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = countText,
+                                    style = KVSunoType.caption2,
+                                    color = if (isSelected) colors.onAccent else colors.labelSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
                         }
                     }
                 }
 
-                // Saved Prompts Section
-                if (activeFilter == null || activeFilter == "Saved Prompts") {
-                    if (activeFilter == "Saved Prompts" || savedPrompts.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Saved Studio Prompts (${savedPrompts.size})",
-                                style = YtmTitle03,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                if (windowState.isBook && windowState.hingeWidthDp > 0f) {
+                    Spacer(modifier = Modifier.width(windowState.hingeWidthDp.dp))
+                } else {
+                    VerticalDivider(thickness = 0.5.dp, color = colors.separator)
+                }
+
+                // Right Detail Pane
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 20.dp, top = 8.dp, bottom = bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppleSectionHeader(
+                                title = selectedMaster.title,
+                                eyebrow = selectedMaster.subtitle,
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                        if (savedPrompts.isEmpty()) {
-                            item {
-                                EmptyLibraryNotice("Save Style DNA prompts from Prompt Studio to build your reusable preset bank.")
-                            }
-                        } else {
-                            items(savedPrompts) { prompt ->
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = SunoElevated,
-                                    border = BorderStroke(1.dp, SunoWhite08),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                            Surface(
+                                onClick = {
+                                    val values = LibrarySortMode.entries
+                                    sortMode = values[(sortMode.ordinal + 1) % values.size]
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.bgTertiary,
+                                modifier = Modifier.heightIn(min = 36.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = prompt,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 12.sp,
-                                            color = SunoTextPrimary,
-                                            maxLines = 3,
-                                            overflow = TextOverflow.Ellipsis
+                                    Icon(YtmIcons.Sort24, contentDescription = null, tint = colors.labelPrimary, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(sortMode.label, style = KVSunoType.caption1, color = colors.labelPrimary)
+                                }
+                            }
+                        }
+                    }
+
+                    when (selectedMaster) {
+                        LibraryMasterSection.LIKED -> {
+                            if (likedTracks.isEmpty()) {
+                                item { EmptyLibraryNotice("Tracks you like will appear here.") }
+                            } else {
+                                itemsIndexed(likedTracks) { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        onTrackClick = { PlayerManager.playTrack(track, likedTracks) },
+                                        isLiked = true,
+                                        onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                        onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                        showDivider = idx < likedTracks.lastIndex
+                                    )
+                                }
+                            }
+                        }
+
+                        LibraryMasterSection.SAVED_PROMPTS -> {
+                            if (savedPrompts.isEmpty()) {
+                                item { EmptyLibraryNotice("Save Style DNA presets from Prompt Studio to build your reusable bank.") }
+                            } else {
+                                items(savedPrompts) { prompt ->
+                                    SavedPromptCard(
+                                        prompt = prompt,
+                                        onOpenInStudio = {
+                                            musicRepo.loadFullStyle(prompt)
+                                            onNavigateStudio()
+                                        },
+                                        onCopy = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("Suno Prompt", prompt))
+                                            Toast.makeText(context, "Copied prompt", Toast.LENGTH_SHORT).show()
+                                        },
+                                        onDelete = { musicRepo.removeSavedPrompt(prompt) }
+                                    )
+                                }
+                            }
+                        }
+
+                        LibraryMasterSection.DOWNLOADS -> {
+                            if (displayedDownloads.isEmpty()) {
+                                item { EmptyLibraryNotice("No offline Suno tracks saved yet. Tap Download on any song.") }
+                            } else {
+                                val sizeMb = totalDownloadBytes / (1024f * 1024f)
+                                item {
+                                    Text(
+                                        text = String.format(Locale.getDefault(), "Saved offline in Music/KV Suno • %.1f MB", sizeMb),
+                                        style = KVSunoType.footnote,
+                                        color = colors.labelSecondary
+                                    )
+                                }
+                                itemsIndexed(displayedDownloads) { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        onTrackClick = { PlayerManager.playTrack(track, displayedDownloads) },
+                                        isLiked = likedIds.contains(track.id),
+                                        onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                        onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                        showDivider = idx < displayedDownloads.lastIndex
+                                    )
+                                }
+                            }
+                        }
+
+                        LibraryMasterSection.SONGS -> {
+                            if (displayedSongs.isEmpty()) {
+                                item { EmptyLibraryNotice("Played and liked Suno tracks will appear here.") }
+                            } else {
+                                itemsIndexed(displayedSongs) { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        onTrackClick = { PlayerManager.playTrack(track, displayedSongs) },
+                                        isLiked = likedIds.contains(track.id),
+                                        onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                        onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                        showDivider = idx < displayedSongs.lastIndex
+                                    )
+                                }
+                            }
+                        }
+
+                        LibraryMasterSection.CREATORS -> {
+                            if (creatorGroups.isEmpty()) {
+                                item { EmptyLibraryNotice("Creators you listen to will appear here.") }
+                            } else {
+                                items(creatorGroups) { (creatorKey, items) ->
+                                    val lead = items.first()
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .appleClickable(RoundedCornerShape(12.dp)) {
+                                                onArtistClick(
+                                                    lead.handle.ifBlank { creatorKey },
+                                                    lead.coverUrl,
+                                                    "${lead.artist} • ${items.size} tracks"
+                                                )
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AcousticArtwork(
+                                            imageUrl = lead.coverUrl,
+                                            title = lead.artist.ifBlank { creatorKey },
+                                            seedKey = creatorKey,
+                                            shape = CircleShape,
+                                            modifier = Modifier.size(48.dp)
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Surface(
-                                                onClick = {
-                                                    musicRepo.loadFullStyle(prompt)
-                                                    onNavigateStudio()
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = SunoEmeraldMuted
-                                            ) {
-                                                Text(
-                                                    text = "Open in Studio",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = SunoEmerald,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                )
-                                            }
-                                            Surface(
-                                                onClick = {
-                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    cm.setPrimaryClip(ClipData.newPlainText("Suno Prompt", prompt))
-                                                    Toast.makeText(context, "Copied prompt", Toast.LENGTH_SHORT).show()
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = SunoTinted
-                                            ) {
-                                                Text(
-                                                    text = "Copy",
-                                                    fontSize = 11.5.sp,
-                                                    color = SunoTextPrimary,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            TextButton(onClick = { musicRepo.removeSavedPrompt(prompt) }) {
-                                                Text("Delete", color = SunoTextSubdued, fontSize = 11.5.sp)
-                                            }
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(lead.artist.ifBlank { creatorKey }, style = KVSunoType.headline, color = colors.labelPrimary)
+                                            Text("@${lead.handle.ifBlank { creatorKey }} • ${items.size} tracks", style = KVSunoType.subheadline, color = colors.labelSecondary)
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                }
 
-                // Downloads Section
-                if (activeFilter == null || activeFilter == "Downloads") {
-                    if (activeFilter == "Downloads" || displayedDownloads.isNotEmpty() || downloadProgress.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = if (downloadProgress.isNotEmpty()) {
-                                        "Downloads (${displayedDownloads.size}) • Downloading ${downloadProgress.size}..."
-                                    } else {
-                                        "Downloads (${displayedDownloads.size})"
-                                    },
-                                    style = YtmTitle03
-                                )
-                                if (displayedDownloads.isNotEmpty()) {
-                                    val sizeMb = totalDownloadBytes / (1024f * 1024f)
-                                    Text(
-                                        text = String.format(Locale.getDefault(), "Saved offline in Music/KV Suno • %.1f MB", sizeMb),
-                                        style = YtmSubtitle01,
-                                        color = SunoTextSubdued
+                        LibraryMasterSection.PLAYLISTS -> {
+                            if (userPlaylists.isEmpty()) {
+                                item { EmptyLibraryNotice("Tap + above to create a custom Suno playlist.") }
+                            } else {
+                                items(userPlaylists) { playlist ->
+                                    PlaylistRowItem(
+                                        name = playlist.name,
+                                        coverUrl = playlist.coverUrl,
+                                        trackCount = playlist.tracks.size,
+                                        onClick = {
+                                            if (playlist.tracks.isNotEmpty()) {
+                                                PlayerManager.playTrack(playlist.tracks.first(), playlist.tracks)
+                                            } else {
+                                                onPlaylistClick(playlist.id, playlist.name, playlist.coverUrl, "Playlist")
+                                            }
+                                        },
+                                        onDelete = {
+                                            val updated = userPlaylists.filterNot { it.id == playlist.id }
+                                            userPlaylists = updated
+                                            saveLocalPlaylists(context, updated)
+                                        }
                                     )
                                 }
                             }
                         }
-                        if (displayedDownloads.isEmpty()) {
-                            item {
-                                EmptyLibraryNotice("No offline Suno tracks saved yet. Tap Download on any song to save .m4a to Music/KV Suno.")
-                            }
-                        } else {
-                            items(displayedDownloads) { track ->
-                                TrackListItem(
-                                    track = track,
-                                    onTrackClick = { PlayerManager.playTrack(track, displayedDownloads) },
-                                    isLiked = likedIds.contains(track.id),
-                                    onLikeClick = { PlayerManager.toggleLike(track.id) },
-                                    onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
-                                )
+                    }
+                }
+            }
+        } else {
+            // Compact Phone & Unfolded Foldable Portrait Single-Column Library
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(libraryFilterChips) { chip ->
+                    AppleFilterChip(
+                        label = chip,
+                        isSelected = activeFilter == chip,
+                        onClick = {
+                            activeFilter = if (activeFilter == chip) "All" else chip
+                            showLikedCollectionOnly = false
+                        }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val values = LibrarySortMode.entries
+                        sortMode = values[(sortMode.ordinal + 1) % values.size]
+                    }
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(imageVector = YtmIcons.Sort24, contentDescription = "Sort", tint = colors.labelPrimary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = sortMode.label, style = KVSunoType.subheadline.copy(fontWeight = FontWeight.Medium), color = colors.labelPrimary)
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(imageVector = YtmIcons.ChevronDown18, contentDescription = null, tint = colors.labelSecondary, modifier = Modifier.size(16.dp))
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
+            ) {
+                if (showLikedCollectionOnly) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Liked Songs (${likedTracks.size})", style = KVSunoType.title2, color = colors.labelPrimary)
+                            TextButton(onClick = { showLikedCollectionOnly = false }) {
+                                Text("All library", style = KVSunoType.footnote.copy(fontWeight = FontWeight.Bold), color = colors.accent)
                             }
                         }
                     }
-                }
-
-                // Songs Section
-                if (activeFilter == "Songs") {
-                    if (displayedSongs.isEmpty()) {
-                        item { EmptyLibraryNotice("Your played and liked Suno tracks will appear here.") }
+                    if (likedTracks.isEmpty()) {
+                        item { EmptyLibraryNotice("Tracks you like will appear here.") }
                     } else {
-                        items(displayedSongs) { track ->
+                        itemsIndexed(likedTracks) { idx, track ->
                             TrackListItem(
                                 track = track,
-                                onTrackClick = { PlayerManager.playTrack(track, displayedSongs) },
-                                isLiked = likedIds.contains(track.id),
+                                onTrackClick = { PlayerManager.playTrack(track, likedTracks) },
+                                isLiked = true,
                                 onLikeClick = { PlayerManager.toggleLike(track.id) },
-                                onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
+                                onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                                showDivider = idx < likedTracks.lastIndex
                             )
                         }
                     }
-                }
-
-                // Creators Section
-                if (activeFilter == "Creators") {
-                    if (creatorGroups.isEmpty()) {
-                        item { EmptyLibraryNotice("Creators you listen to will appear here.") }
-                    } else {
-                        items(creatorGroups) { (creatorKey, items) ->
-                            val lead = items.first()
+                } else {
+                    if (activeFilter == "All" || activeFilter == "Playlists") {
+                        item {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        onArtistClick(
-                                            lead.handle.ifBlank { creatorKey },
-                                            lead.coverUrl,
-                                            "${lead.artist} • ${items.size} tracks"
-                                        )
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .appleClickable(RoundedCornerShape(12.dp)) { showLikedCollectionOnly = true }
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AsyncImage(
-                                    model = lead.coverUrl,
-                                    contentDescription = lead.artist,
-                                    contentScale = ContentScale.Crop,
+                                Box(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(SunoElevated)
-                                )
+                                        .size(50.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            Brush.linearGradient(colors = listOf(colors.accent, Color(0xFF0E4D2F)))
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = YtmIcons.ThumbUpFilled,
+                                        contentDescription = "Liked Songs",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(lead.artist.ifBlank { creatorKey }, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = SunoTextPrimary)
-                                    Text("@${lead.handle.ifBlank { creatorKey }} • ${items.size} tracks", fontSize = 13.sp, color = SunoTextSubdued)
+                                    Text("Liked Songs", style = KVSunoType.headline, color = colors.labelPrimary)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (likedTracks.isEmpty()) "Auto playlist" else "Auto playlist • ${likedTracks.size} songs",
+                                        style = KVSunoType.subheadline,
+                                        color = colors.labelSecondary
+                                    )
+                                }
+                                if (likedTracks.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { PlayerManager.playTrack(likedTracks.first(), likedTracks) },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(YtmIcons.PlayCircle24, contentDescription = "Play Liked", tint = colors.accent, modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        items(userPlaylists) { playlist ->
+                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                PlaylistRowItem(
+                                    name = playlist.name,
+                                    coverUrl = playlist.coverUrl,
+                                    trackCount = playlist.tracks.size,
+                                    onClick = {
+                                        if (playlist.tracks.isNotEmpty()) {
+                                            PlayerManager.playTrack(playlist.tracks.first(), playlist.tracks)
+                                        } else {
+                                            onPlaylistClick(playlist.id, playlist.name, playlist.coverUrl, "Playlist")
+                                        }
+                                    },
+                                    onDelete = {
+                                        val updated = userPlaylists.filterNot { it.id == playlist.id }
+                                        userPlaylists = updated
+                                        saveLocalPlaylists(context, updated)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeFilter == "All" || activeFilter == "Saved Prompts") {
+                        if (activeFilter == "Saved Prompts" || savedPrompts.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                AppleSectionHeader(
+                                    title = "Saved Studio Prompts (${savedPrompts.size})",
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                                )
+                            }
+                            if (savedPrompts.isEmpty()) {
+                                item { EmptyLibraryNotice("Save Style DNA prompts from Prompt Studio to build your preset bank.") }
+                            } else {
+                                items(savedPrompts) { prompt ->
+                                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                                        SavedPromptCard(
+                                            prompt = prompt,
+                                            onOpenInStudio = {
+                                                musicRepo.loadFullStyle(prompt)
+                                                onNavigateStudio()
+                                            },
+                                            onCopy = {
+                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                cm.setPrimaryClip(ClipData.newPlainText("Suno Prompt", prompt))
+                                                Toast.makeText(context, "Copied prompt", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onDelete = { musicRepo.removeSavedPrompt(prompt) }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Recent History on Overview
-                if (activeFilter == null && historyTracks.isNotEmpty()) {
-                    item {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "Recently Played",
-                            style = YtmTitle03,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
+                    if (activeFilter == "All" || activeFilter == "Downloads") {
+                        if (activeFilter == "Downloads" || displayedDownloads.isNotEmpty() || downloadProgress.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = if (downloadProgress.isNotEmpty()) {
+                                            "Downloads (${displayedDownloads.size}) • Downloading ${downloadProgress.size}..."
+                                        } else {
+                                            "Downloads (${displayedDownloads.size})"
+                                        },
+                                        style = KVSunoType.title3,
+                                        color = colors.labelPrimary
+                                    )
+                                    if (displayedDownloads.isNotEmpty()) {
+                                        val sizeMb = totalDownloadBytes / (1024f * 1024f)
+                                        Text(
+                                            text = String.format(Locale.getDefault(), "Saved offline in Music/KV Suno • %.1f MB", sizeMb),
+                                            style = KVSunoType.footnote,
+                                            color = colors.labelSecondary
+                                        )
+                                    }
+                                }
+                            }
+                            if (displayedDownloads.isEmpty()) {
+                                item { EmptyLibraryNotice("No offline Suno tracks saved yet.") }
+                            } else {
+                                itemsIndexed(displayedDownloads) { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        onTrackClick = { PlayerManager.playTrack(track, displayedDownloads) },
+                                        isLiked = likedIds.contains(track.id),
+                                        onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                        onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                        modifier = Modifier.padding(horizontal = 6.dp),
+                                        showDivider = idx < displayedDownloads.lastIndex
+                                    )
+                                }
+                            }
+                        }
                     }
-                    items(historyTracks.take(15)) { track ->
-                        TrackListItem(
-                            track = track,
-                            onTrackClick = { PlayerManager.playTrack(track, historyTracks) },
-                            isLiked = likedIds.contains(track.id),
-                            onLikeClick = { PlayerManager.toggleLike(track.id) },
-                            onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) }
-                        )
+
+                    if (activeFilter == "Songs") {
+                        if (displayedSongs.isEmpty()) {
+                            item { EmptyLibraryNotice("Your played and liked Suno tracks will appear here.") }
+                        } else {
+                            itemsIndexed(displayedSongs) { idx, track ->
+                                TrackListItem(
+                                    track = track,
+                                    onTrackClick = { PlayerManager.playTrack(track, displayedSongs) },
+                                    isLiked = likedIds.contains(track.id),
+                                    onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                    onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    showDivider = idx < displayedSongs.lastIndex
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeFilter == "Creators") {
+                        if (creatorGroups.isEmpty()) {
+                            item { EmptyLibraryNotice("Creators you listen to will appear here.") }
+                        } else {
+                            items(creatorGroups) { (creatorKey, items) ->
+                                val lead = items.first()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .appleClickable(RoundedCornerShape(12.dp)) {
+                                            onArtistClick(
+                                                lead.handle.ifBlank { creatorKey },
+                                                lead.coverUrl,
+                                                "${lead.artist} • ${items.size} tracks"
+                                            )
+                                        }
+                                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AcousticArtwork(
+                                        imageUrl = lead.coverUrl,
+                                        title = lead.artist.ifBlank { creatorKey },
+                                        seedKey = creatorKey,
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(lead.artist.ifBlank { creatorKey }, style = KVSunoType.headline, color = colors.labelPrimary)
+                                        Text("@${lead.handle.ifBlank { creatorKey }} • ${items.size} tracks", style = KVSunoType.subheadline, color = colors.labelSecondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (activeFilter == "All" && historyTracks.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            AppleSectionHeader(
+                                title = "Recently Played",
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                            )
+                        }
+                        val recentSlice = historyTracks.take(15)
+                        itemsIndexed(recentSlice) { idx, track ->
+                            TrackListItem(
+                                track = track,
+                                onTrackClick = { PlayerManager.playTrack(track, historyTracks) },
+                                isLiked = likedIds.contains(track.id),
+                                onLikeClick = { PlayerManager.toggleLike(track.id) },
+                                onAddStyleToStudio = { tags -> musicRepo.loadFullStyle(tags) },
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                                showDivider = idx < recentSlice.lastIndex
+                            )
+                        }
                     }
                 }
             }
@@ -849,21 +942,21 @@ fun LibraryScreen(
     if (showCreatePlaylistDialog) {
         AlertDialog(
             onDismissRequest = { showCreatePlaylistDialog = false },
-            containerColor = SunoBase,
-            titleContentColor = SunoTextPrimary,
-            title = { Text("New playlist", style = YtmTitle03) },
+            containerColor = colors.bgElevated,
+            titleContentColor = colors.labelPrimary,
+            title = { Text("New Playlist", style = KVSunoType.title3) },
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
                     onValueChange = { newPlaylistName = it },
-                    placeholder = { Text("Playlist title", color = SunoTextSubdued) },
+                    placeholder = { Text("Playlist title", color = colors.labelTertiary) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SunoEmerald,
-                        unfocusedBorderColor = SunoWhite20,
-                        focusedTextColor = SunoTextPrimary,
-                        unfocusedTextColor = SunoTextPrimary,
-                        cursorColor = SunoEmerald
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.separator,
+                        focusedTextColor = colors.labelPrimary,
+                        unfocusedTextColor = colors.labelPrimary,
+                        cursorColor = colors.accent
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -888,15 +981,107 @@ fun LibraryScreen(
                         }
                     }
                 ) {
-                    Text("Create", color = SunoEmerald, fontWeight = FontWeight.Bold)
+                    Text("Create", style = KVSunoType.headline, color = colors.accent)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCreatePlaylistDialog = false }) {
-                    Text("Cancel", color = SunoTextSubdued)
+                    Text("Cancel", style = KVSunoType.subheadline, color = colors.labelSecondary)
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun PlaylistRowItem(
+    name: String,
+    coverUrl: String,
+    trackCount: Int,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = KVSunoTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .appleClickable(RoundedCornerShape(12.dp)) { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AcousticArtwork(
+            imageUrl = coverUrl,
+            title = name,
+            seedKey = name,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(50.dp)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, style = KVSunoType.headline, color = colors.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Playlist • $trackCount songs", style = KVSunoType.subheadline, color = colors.labelSecondary)
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+            Icon(YtmIcons.CloseX24, contentDescription = "Remove playlist", tint = colors.labelSecondary, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SavedPromptCard(
+    prompt: String,
+    onOpenInStudio: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = KVSunoTheme.colors
+    StudioSectionCard(contentPadding = 14.dp) {
+        Text(
+            text = prompt,
+            style = KVSunoType.monoCode,
+            color = colors.labelPrimary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                onClick = onOpenInStudio,
+                shape = RoundedCornerShape(14.dp),
+                color = colors.accentSoft,
+                modifier = Modifier.heightIn(min = 36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(
+                        text = "Open in Studio",
+                        style = KVSunoType.caption1.copy(fontWeight = FontWeight.Bold),
+                        color = colors.accent
+                    )
+                }
+            }
+            Surface(
+                onClick = onCopy,
+                shape = RoundedCornerShape(14.dp),
+                color = colors.bgTertiary,
+                modifier = Modifier.heightIn(min = 36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(
+                        text = "Copy",
+                        style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.labelPrimary
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            TextButton(onClick = onDelete) {
+                Text("Delete", style = KVSunoType.caption1, color = colors.labelSecondary)
+            }
+        }
     }
 }
 
@@ -905,9 +1090,9 @@ private fun EmptyLibraryNotice(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 22.dp),
+            .padding(horizontal = 20.dp, vertical = 22.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        Text(text = text, style = YtmSubtitle01, color = SunoTextSubdued)
+        Text(text = text, style = KVSunoType.body, color = KVSunoTheme.colors.labelSecondary)
     }
 }

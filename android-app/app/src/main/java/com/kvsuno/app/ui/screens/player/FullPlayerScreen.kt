@@ -70,7 +70,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,45 +83,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.kvsuno.app.data.model.LyricLine
 import com.kvsuno.app.data.model.Track
 import com.kvsuno.app.data.repository.MusicRepository
 import com.kvsuno.app.player.PlayerManager
 import com.kvsuno.app.ui.adaptive.LocalWindowState
+import com.kvsuno.app.ui.components.AcousticArtwork
+import com.kvsuno.app.ui.components.GlassSurface
 import com.kvsuno.app.ui.components.KvSunoBrandMark
 import com.kvsuno.app.ui.components.LyricsSheet
+import com.kvsuno.app.ui.components.StudioSectionCard
 import com.kvsuno.app.ui.components.TrackListItem
 import com.kvsuno.app.ui.components.YtmIcons
+import com.kvsuno.app.ui.components.appleHoverFocus
 import com.kvsuno.app.ui.components.formatCompactNumber
-import com.kvsuno.app.ui.theme.SunoBase
-import com.kvsuno.app.ui.theme.SunoElevated
-import com.kvsuno.app.ui.theme.SunoEmerald
-import com.kvsuno.app.ui.theme.SunoEmeraldBright
-import com.kvsuno.app.ui.theme.SunoEmeraldDeep
-import com.kvsuno.app.ui.theme.SunoEmeraldMuted
-import com.kvsuno.app.ui.theme.SunoPureBlack
-import com.kvsuno.app.ui.theme.SunoTextMuted
-import com.kvsuno.app.ui.theme.SunoTextPrimary
-import com.kvsuno.app.ui.theme.SunoTextSubdued
-import com.kvsuno.app.ui.theme.SunoTinted
-import com.kvsuno.app.ui.theme.SunoWhite08
-import com.kvsuno.app.ui.theme.SunoWhite10
-import com.kvsuno.app.ui.theme.SunoWhite15
-import com.kvsuno.app.ui.theme.SunoWhite20
-import com.kvsuno.app.ui.theme.YtmDisplay02
-import com.kvsuno.app.ui.theme.YtmSubtitle01
-import com.kvsuno.app.ui.theme.YtmTitle02
-import com.kvsuno.app.ui.theme.YtmTitle03
+import com.kvsuno.app.ui.theme.KVSunoTheme
+import com.kvsuno.app.ui.theme.KVSunoType
+import com.kvsuno.app.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sin
@@ -134,7 +117,7 @@ private fun formatTimeMs(ms: Long): String {
     return String.format(Locale.US, "%d:%02d", min, sec)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayerScreen(
     musicRepo: MusicRepository,
@@ -144,7 +127,7 @@ fun FullPlayerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val colors = KVSunoTheme.colors
     val windowState = LocalWindowState.current
 
     val track by PlayerManager.currentTrack.collectAsState()
@@ -165,7 +148,7 @@ fun FullPlayerScreen(
     val activeTrack = track ?: return
 
     var isVisualizerMode by remember { mutableStateOf(false) }
-    var selectedDockTab by remember { mutableIntStateOf(1) } // 0=Up Next, 1=Lyrics, 2=DNA & Related
+    var selectedDockTab by remember { mutableIntStateOf(1) } // 0=Up Next, 1=Lyrics, 2=Style DNA
     var showCompactBottomSheet by remember { mutableStateOf(false) }
     var showLyricsModalSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -246,13 +229,15 @@ fun FullPlayerScreen(
         }
     }
 
-    val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF0A2A1A),
-            SunoBase,
-            SunoPureBlack
+    val backgroundBrush = if (colors.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF0E2219), colors.bgSecondary, colors.bgPrimary)
         )
-    )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFFE6F0EA), colors.bgPrimary, colors.bgPrimary)
+        )
+    }
 
     Box(
         modifier = modifier
@@ -268,7 +253,7 @@ fun FullPlayerScreen(
                 } else 0f
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Top pane above fold hinge: Header + Cover/Visualizer
+                    // Top pane above fold hinge: Header + Artwork/Visualizer
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -312,25 +297,17 @@ fun FullPlayerScreen(
                         }
                     }
 
-                    // Physical fold crease indicator
-                    Surface(
-                        color = SunoElevated,
+                    // Clean physical hinge clearance (no debug text)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(windowState.hingeHeightDp.coerceIn(18f, 36f).dp)
+                            .height(windowState.hingeHeightDp.coerceIn(12f, 28f).dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "TABLETOP FLEX MODE",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                                color = SunoEmerald
-                            )
-                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
                     }
 
-                    // Bottom pane below fold hinge: Compact Controls + Docked Queue/Lyrics/DNA
+                    // Bottom pane below fold hinge: Controls + Docked Queue/Lyrics/DNA
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -402,9 +379,8 @@ fun FullPlayerScreen(
                 }
             }
 
-            windowState.isLandscapeTwoPaneWatch -> {
+            windowState.useSplitPane -> {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    // Left pane: Artwork + Transport (honoring hinge offset in Book mode)
                     val leftPaneModifier = if (windowState.isBook && windowState.hingeStartDp > 220f) {
                         Modifier
                             .width(windowState.hingeStartDp.dp)
@@ -417,7 +393,7 @@ fun FullPlayerScreen(
                     Column(
                         modifier = leftPaneModifier
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         PlayerTopHeader(
@@ -433,7 +409,7 @@ fun FullPlayerScreen(
                             onOpenSleepTimer = { showSleepTimerDialog = true },
                             isDownloaded = isDownloaded
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         PlayerVisualStage(
                             track = activeTrack,
                             isPlaying = isPlaying,
@@ -441,11 +417,11 @@ fun FullPlayerScreen(
                             waveformBars = waveformBars,
                             loadLatencyMs = lastLoadLatencyMs,
                             modifier = Modifier
-                                .sizeIn(maxWidth = 260.dp, maxHeight = 260.dp)
+                                .sizeIn(maxWidth = 280.dp, maxHeight = 280.dp)
                                 .fillMaxWidth(0.78f)
                                 .aspectRatio(1f)
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         TrackMetaHeaderRow(
                             track = activeTrack,
                             isLiked = isLiked,
@@ -457,7 +433,7 @@ fun FullPlayerScreen(
                                 onNavigateStudio()
                             }
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         PlayerActionPillsRow(
                             isLiked = isLiked,
                             isDownloaded = isDownloaded,
@@ -474,7 +450,7 @@ fun FullPlayerScreen(
                             onShare = shareTrackAction,
                             onSleepTimer = { showSleepTimerDialog = true }
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         PlayerSeekBar(
                             sliderValue = sliderValue,
                             displayedPosMs = displayedPosMs,
@@ -504,10 +480,9 @@ fun FullPlayerScreen(
                     if (windowState.isBook && windowState.hingeWidthDp > 0f) {
                         Spacer(modifier = Modifier.width(windowState.hingeWidthDp.dp))
                     } else {
-                        VerticalDivider(thickness = 1.dp, color = SunoWhite08)
+                        VerticalDivider(thickness = 0.5.dp, color = colors.separator)
                     }
 
-                    // Right pane: Permanently docked Queue / Lyrics / Style DNA & Related
                     DockedPanelTabsContent(
                         selectedTab = selectedDockTab,
                         onSelectTab = { selectedDockTab = it },
@@ -534,7 +509,7 @@ fun FullPlayerScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     )
                 }
             }
@@ -658,7 +633,7 @@ fun FullPlayerScreen(
             }
 
             else -> {
-                // Compact Phone Fullscreen Player + Swipe-Up Dock Bar
+                // Compact Phone Fullscreen Player + Floating Translucent Bottom Dock
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -679,13 +654,13 @@ fun FullPlayerScreen(
                         isDownloaded = isDownloaded
                     )
 
-                    Spacer(modifier = Modifier.weight(0.3f))
+                    Spacer(modifier = Modifier.weight(0.25f))
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         PlayerVisualStage(
@@ -697,7 +672,7 @@ fun FullPlayerScreen(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                .sizeIn(maxWidth = 340.dp, maxHeight = 340.dp)
+                                .sizeIn(maxWidth = 330.dp, maxHeight = 330.dp)
                         )
                     }
 
@@ -759,7 +734,7 @@ fun FullPlayerScreen(
                         isPlaying = isPlaying,
                         isShuffle = isShuffle,
                         isRepeat = isRepeat,
-                        playButtonSize = 70,
+                        playButtonSize = 68,
                         onToggleShuffle = { PlayerManager.toggleShuffle() },
                         onPrev = { PlayerManager.playPrevious() },
                         onTogglePlay = { PlayerManager.togglePlayPause() },
@@ -767,15 +742,16 @@ fun FullPlayerScreen(
                         onToggleRepeat = { PlayerManager.toggleRepeat() }
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Swipe-up / tap bottom dock bar (UP NEXT | LYRICS | STYLE DNA)
-                    Surface(
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        color = SunoElevated,
-                        border = BorderStroke(1.dp, SunoWhite08),
+                    // Floating Translucent Bottom Dock Bar (UP NEXT | LYRICS | STYLE DNA)
+                    GlassSurface(
+                        shape = RoundedCornerShape(22.dp),
+                        strong = true,
+                        elevation = 8.dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = 8.dp)
                             .pointerInput(Unit) {
                                 detectVerticalDragGestures { _, dragAmount ->
                                     if (dragAmount < -18f) showCompactBottomSheet = true
@@ -785,37 +761,40 @@ fun FullPlayerScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 10.dp),
+                                .padding(top = 6.dp, bottom = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 36.dp, height = 3.dp)
+                                    .size(width = 36.dp, height = 4.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(SunoWhite20)
+                                    .background(colors.labelTertiary.copy(alpha = 0.4f))
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                listOf("UP NEXT", "LYRICS", "STYLE DNA").forEachIndexed { idx, label ->
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.6.sp,
-                                        color = if (selectedDockTab == idx) SunoEmerald else SunoTextSubdued,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
+                                listOf("Up Next", "Lyrics", "Style DNA").forEachIndexed { idx, label ->
+                                    Box(
                                         modifier = Modifier
+                                            .heightIn(min = 38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 selectedDockTab = idx
                                                 showCompactBottomSheet = true
                                             }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                    )
+                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = KVSunoType.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (selectedDockTab == idx) colors.accent else colors.labelSecondary,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -829,9 +808,18 @@ fun FullPlayerScreen(
         ModalBottomSheet(
             onDismissRequest = { showCompactBottomSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = SunoBase,
-            contentColor = SunoTextPrimary,
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+            containerColor = colors.bgSecondary,
+            contentColor = colors.labelPrimary,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 4.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.labelTertiary.copy(alpha = 0.45f))
+                )
+            }
         ) {
             DockedPanelTabsContent(
                 selectedTab = selectedDockTab,
@@ -880,18 +868,19 @@ fun FullPlayerScreen(
     if (showSleepTimerDialog) {
         AlertDialog(
             onDismissRequest = { showSleepTimerDialog = false },
-            containerColor = SunoElevated,
-            titleContentColor = SunoTextPrimary,
-            textContentColor = SunoTextSubdued,
-            title = { Text("Sleep Timer", fontWeight = FontWeight.Bold) },
+            containerColor = colors.bgElevated,
+            titleContentColor = colors.labelPrimary,
+            textContentColor = colors.labelSecondary,
+            title = { Text("Sleep Timer", style = KVSunoType.title3) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0 to "Off", 15 to "15 minutes", 30 to "30 minutes", 60 to "60 minutes").forEach { (mins, label) ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (sleepTimerMinutesLeft == mins && mins > 0) SunoEmeraldMuted else SunoTinted,
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (sleepTimerMinutesLeft == mins && mins > 0) colors.accentSoft else colors.bgTertiary,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 46.dp)
                                 .clickable {
                                     sleepTimerMinutesLeft = mins
                                     showSleepTimerDialog = false
@@ -902,20 +891,20 @@ fun FullPlayerScreen(
                                     ).show()
                                 }
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (sleepTimerMinutesLeft == mins && mins > 0) SunoEmerald else SunoTextPrimary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                            )
+                            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Text(
+                                    text = label,
+                                    style = KVSunoType.body,
+                                    color = if (sleepTimerMinutesLeft == mins && mins > 0) colors.accent else colors.labelPrimary
+                                )
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showSleepTimerDialog = false }) {
-                    Text("Close", color = SunoEmerald)
+                    Text("Close", style = KVSunoType.headline, color = colors.accent)
                 }
             }
         )
@@ -936,43 +925,48 @@ private fun PlayerTopHeader(
     onOpenSleepTimer: () -> Unit,
     isDownloaded: Boolean
 ) {
+    val colors = KVSunoTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(54.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        IconButton(onClick = onCollapse) {
+        IconButton(
+            onClick = onCollapse,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = YtmIcons.ChevronDown24,
                 contentDescription = "Collapse Player",
-                tint = SunoTextPrimary
+                tint = colors.labelPrimary
             )
         }
 
-        // Song | Visualizer Emerald Capsule Toggle
+        // Artwork | Visualizer Segmented Capsule
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = SunoTinted,
-            border = BorderStroke(1.dp, SunoWhite10)
+            color = colors.bgTertiary,
+            border = BorderStroke(0.5.dp, colors.separator)
         ) {
             Row(modifier = Modifier.padding(3.dp)) {
-                listOf(false to "Song", true to "Visualizer").forEach { (viz, label) ->
+                listOf(false to "Artwork", true to "Visualizer").forEach { (viz, label) ->
                     val active = isVisualizerMode == viz
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(17.dp))
-                            .background(if (active) SunoEmerald else Color.Transparent)
+                            .background(if (active) colors.bgSecondary else Color.Transparent)
                             .clickable { onToggleVisualizer(viz) }
-                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (active) SunoPureBlack else SunoTextSubdued
+                            style = KVSunoType.caption1.copy(
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = if (active) colors.labelPrimary else colors.labelSecondary
                         )
                     }
                 }
@@ -980,41 +974,44 @@ private fun PlayerTopHeader(
         }
 
         Box {
-            IconButton(onClick = onOpenMenu) {
+            IconButton(
+                onClick = onOpenMenu,
+                modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+            ) {
                 Icon(
                     imageVector = YtmIcons.OverflowVertical24,
                     contentDescription = "More options",
-                    tint = SunoTextPrimary
+                    tint = colors.labelPrimary
                 )
             }
             DropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = onDismissMenu,
-                modifier = Modifier.background(SunoElevated)
+                modifier = Modifier.background(colors.bgElevated)
             ) {
                 DropdownMenuItem(
-                    text = { Text("Load Style DNA into Studio", color = SunoTextPrimary) },
+                    text = { Text("Load Style DNA into Studio", style = KVSunoType.subheadline, color = colors.labelPrimary) },
                     onClick = {
                         onDismissMenu()
                         onLoadStyle()
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text(if (isDownloaded) "Remove Offline Download" else "Download Offline", color = SunoTextPrimary) },
+                    text = { Text(if (isDownloaded) "Remove Offline Download" else "Download Offline", style = KVSunoType.subheadline, color = colors.labelPrimary) },
                     onClick = {
                         onDismissMenu()
                         onDownload()
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Share Suno Track Link", color = SunoTextPrimary) },
+                    text = { Text("Share Suno Track Link", style = KVSunoType.subheadline, color = colors.labelPrimary) },
                     onClick = {
                         onDismissMenu()
                         onShare()
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Sleep Timer", color = SunoTextPrimary) },
+                    text = { Text("Sleep Timer", style = KVSunoType.subheadline, color = colors.labelPrimary) },
                     onClick = {
                         onDismissMenu()
                         onOpenSleepTimer()
@@ -1034,47 +1031,54 @@ private fun PlayerVisualStage(
     loadLatencyMs: Long?,
     modifier: Modifier = Modifier
 ) {
+    val colors = KVSunoTheme.colors
+    val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.94f,
-        animationSpec = tween(durationMillis = 300),
+        targetValue = if (isPlaying || reducedMotion) 1.0f else 0.94f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 280),
         label = "artworkPlayScale"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "eqPhase")
-    val eqPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "eqPhaseValue"
-    )
+    val eqPhase = if (reducedMotion) {
+        0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "eqPhase")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (Math.PI * 2).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "eqPhaseValue"
+        ).value
+    }
 
+    val stageShape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(elevation = 24.dp, shape = RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF0A110D))
+            .shadow(elevation = if (colors.isDark) 20.dp else 14.dp, shape = stageShape)
+            .clip(stageShape)
+            .background(Color(0xFF0E1813))
     ) {
         if (!isVisualizerMode) {
-            AsyncImage(
-                model = track.coverUrl,
-                contentDescription = track.title,
-                contentScale = ContentScale.Crop,
+            AcousticArtwork(
+                imageUrl = track.coverUrl,
+                title = track.title,
+                seedKey = track.id,
+                shape = stageShape,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            // Live Suno Harmonic Visualizer Canvas
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(SunoEmeraldDeep.copy(alpha = 0.55f), Color(0xFF070C09))
+                            colors = listOf(colors.accent.copy(alpha = 0.28f), Color(0xFF0A100D))
                         )
                     )
             ) {
@@ -1085,16 +1089,16 @@ private fun PlayerVisualStage(
                     val totalW = size.width
                     val barW = totalW / (sampleCount * 1.6f)
                     val gap = (totalW - barW * sampleCount) / (sampleCount - 1).coerceAtLeast(1)
-                    val centerY = size.height * 0.56f
+                    val centerY = size.height * 0.58f
 
                     for (i in 0 until sampleCount) {
                         val baseAmp = bars[(i * step).coerceAtMost(bars.lastIndex)]
-                        val wave = if (isPlaying) (0.65f + 0.35f * sin(eqPhase + i * 0.42f)) else 0.45f
-                        val h = (size.height * 0.56f * baseAmp * wave).coerceAtLeast(10f)
+                        val wave = if (isPlaying && !reducedMotion) (0.65f + 0.35f * sin(eqPhase + i * 0.42f)) else 0.55f
+                        val h = (size.height * 0.54f * baseAmp * wave).coerceAtLeast(10f)
                         val x = i * (barW + gap)
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(SunoEmeraldBright, SunoEmerald, SunoEmeraldDeep)
+                                colors = listOf(Color(0xFF30D158), Color(0xFF0A7B3E))
                             ),
                             topLeft = Offset(x, centerY - h / 2f),
                             size = Size(barW, h),
@@ -1109,24 +1113,21 @@ private fun PlayerVisualStage(
                         .padding(top = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    KvSunoBrandMark(modifier = Modifier.size(48.dp))
+                    KvSunoBrandMark(modifier = Modifier.size(44.dp))
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = track.primaryGenreTag.uppercase(Locale.US),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = SunoEmerald
+                        style = KVSunoType.caption2,
+                        color = Color(0xFF30D158)
                     )
                 }
             }
         }
 
-        // Top-left SUNO AI HD Badge
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = SunoPureBlack.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, SunoEmerald.copy(alpha = 0.45f)),
+        // Translucent functional badge (>= 11sp)
+        GlassSurface(
+            shape = RoundedCornerShape(10.dp),
+            elevation = 2.dp,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(10.dp)
@@ -1141,10 +1142,9 @@ private fun PlayerVisualStage(
             }
             Text(
                 text = badge,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = SunoEmerald,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                style = KVSunoType.caption2,
+                color = colors.labelPrimary,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
             )
         }
     }
@@ -1158,6 +1158,7 @@ private fun TrackMetaHeaderRow(
     onArtistClick: () -> Unit,
     onQuickStudio: () -> Unit
 ) {
+    val colors = KVSunoTheme.colors
     val plays = formatCompactNumber(track.viewCount)
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1166,37 +1167,43 @@ private fun TrackMetaHeaderRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title.ifBlank { "Untitled Track" },
-                style = YtmDisplay02,
-                color = SunoTextPrimary,
+                style = KVSunoType.title2,
+                color = colors.labelPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable(onClick = onArtistClick)
             ) {
                 Text(
                     text = track.displayArtistHandle + if (plays.isNotEmpty()) " • $plays plays" else "",
-                    style = YtmSubtitle01,
-                    color = SunoTextSubdued,
+                    style = KVSunoType.subheadline,
+                    color = colors.labelSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        IconButton(onClick = onQuickStudio) {
+        IconButton(
+            onClick = onQuickStudio,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = YtmIcons.Spark24,
                 contentDescription = "Open in Prompt Studio",
-                tint = SunoEmerald
+                tint = colors.accent
             )
         }
-        IconButton(onClick = onToggleLike) {
+        IconButton(
+            onClick = onToggleLike,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = if (isLiked) YtmIcons.ThumbUpFilled else YtmIcons.ThumbUpOutline,
                 contentDescription = "Like",
-                tint = if (isLiked) SunoEmerald else SunoTextPrimary
+                tint = if (isLiked) colors.accent else colors.labelPrimary
             )
         }
     }
@@ -1215,6 +1222,7 @@ private fun PlayerActionPillsRow(
     onShare: () -> Unit,
     onSleepTimer: () -> Unit
 ) {
+    val colors = KVSunoTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1229,7 +1237,7 @@ private fun PlayerActionPillsRow(
         )
         ActionPill(
             icon = YtmIcons.Spark24,
-            label = "+ Studio DNA",
+            label = "Studio DNA",
             highlighted = true,
             onClick = onLoadStyle
         )
@@ -1240,21 +1248,22 @@ private fun PlayerActionPillsRow(
             onClick = onShowLyrics
         )
         Surface(
+            onClick = onDownload,
             shape = RoundedCornerShape(18.dp),
-            color = if (isDownloaded) SunoEmeraldMuted else SunoTinted,
-            border = BorderStroke(1.dp, if (isDownloaded) SunoEmerald.copy(alpha = 0.5f) else SunoWhite10),
-            modifier = Modifier.clickable(onClick = onDownload)
+            color = if (isDownloaded) colors.accentSoft else colors.bgTertiary,
+            border = BorderStroke(0.5.dp, if (isDownloaded) colors.accent.copy(alpha = 0.45f) else colors.separator),
+            modifier = Modifier.heightIn(min = 38.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
             ) {
                 val dlFraction = dlProgress?.let { if (it > 1f) it / 100f else it }?.coerceIn(0f, 1f)
                 val dlPercent = dlFraction?.let { (it * 100f).toInt() }
                 if (dlFraction != null) {
                     CircularProgressIndicator(
                         progress = { dlFraction },
-                        color = SunoEmerald,
+                        color = colors.accent,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1262,7 +1271,7 @@ private fun PlayerActionPillsRow(
                     Icon(
                         imageVector = if (isDownloaded) YtmIcons.Downloaded24 else YtmIcons.Download24,
                         contentDescription = null,
-                        tint = if (isDownloaded) SunoEmerald else SunoTextPrimary,
+                        tint = if (isDownloaded) colors.accent else colors.labelPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1273,9 +1282,8 @@ private fun PlayerActionPillsRow(
                         isDownloaded -> "Saved"
                         else -> "Save"
                     },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isDownloaded) SunoEmerald else SunoTextPrimary
+                    style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (isDownloaded) colors.accent else colors.labelPrimary
                 )
             }
         }
@@ -1301,28 +1309,31 @@ private fun ActionPill(
     highlighted: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = KVSunoTheme.colors
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (highlighted) SunoEmeraldMuted else SunoTinted,
-        border = BorderStroke(1.dp, if (highlighted) SunoEmerald.copy(alpha = 0.5f) else SunoWhite10),
-        modifier = Modifier.clickable(onClick = onClick)
+        color = if (highlighted) colors.accentSoft else colors.bgTertiary,
+        border = BorderStroke(0.5.dp, if (highlighted) colors.accent.copy(alpha = 0.45f) else colors.separator),
+        modifier = Modifier
+            .heightIn(min = 38.dp)
+            .appleHoverFocus(RoundedCornerShape(18.dp))
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (highlighted) SunoEmerald else SunoTextPrimary,
+                tint = if (highlighted) colors.accent else colors.labelPrimary,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (highlighted) SunoEmerald else SunoTextPrimary
+                style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                color = if (highlighted) colors.accent else colors.labelPrimary
             )
         }
     }
@@ -1336,15 +1347,16 @@ private fun PlayerSeekBar(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit
 ) {
+    val colors = KVSunoTheme.colors
     Column(modifier = Modifier.fillMaxWidth()) {
         Slider(
             value = sliderValue,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             colors = SliderDefaults.colors(
-                thumbColor = SunoEmerald,
-                activeTrackColor = SunoEmerald,
-                inactiveTrackColor = SunoWhite20
+                thumbColor = colors.labelPrimary,
+                activeTrackColor = colors.accent,
+                inactiveTrackColor = colors.separator
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -1354,13 +1366,13 @@ private fun PlayerSeekBar(
         ) {
             Text(
                 text = formatTimeMs(displayedPosMs),
-                fontSize = 11.sp,
-                color = SunoTextSubdued
+                style = KVSunoType.tabularTime,
+                color = colors.labelSecondary
             )
             Text(
                 text = formatTimeMs(totalDurationMs),
-                fontSize = 11.sp,
-                color = SunoTextSubdued
+                style = KVSunoType.tabularTime,
+                color = colors.labelSecondary
             )
         }
     }
@@ -1378,57 +1390,71 @@ private fun PlayerTransportRow(
     onNext: () -> Unit,
     onToggleRepeat: () -> Unit
 ) {
+    val colors = KVSunoTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        IconButton(onClick = onToggleShuffle) {
+        IconButton(
+            onClick = onToggleShuffle,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = YtmIcons.Shuffle24,
                 contentDescription = "Shuffle",
-                tint = if (isShuffle) SunoEmerald else SunoTextSubdued,
-                modifier = Modifier.size(24.dp)
+                tint = if (isShuffle) colors.accent else colors.labelSecondary,
+                modifier = Modifier.size(22.dp)
             )
         }
-        IconButton(onClick = onPrev) {
+        IconButton(
+            onClick = onPrev,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = YtmIcons.SkipPrevious36,
                 contentDescription = "Previous",
-                tint = SunoTextPrimary,
-                modifier = Modifier.size(34.dp)
+                tint = colors.labelPrimary,
+                modifier = Modifier.size(32.dp)
             )
         }
         Surface(
+            onClick = onTogglePlay,
             shape = CircleShape,
-            color = SunoEmerald,
+            color = colors.labelPrimary,
             modifier = Modifier
                 .size(playButtonSize.dp)
-                .clickable(onClick = onTogglePlay)
+                .appleHoverFocus(CircleShape)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isPlaying) YtmIcons.Pause36 else YtmIcons.Play36,
                     contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = SunoPureBlack,
+                    tint = colors.bgSecondary,
                     modifier = Modifier.size((playButtonSize / 2).dp)
                 )
             }
         }
-        IconButton(onClick = onNext) {
+        IconButton(
+            onClick = onNext,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = YtmIcons.SkipNext36,
                 contentDescription = "Next",
-                tint = SunoTextPrimary,
-                modifier = Modifier.size(34.dp)
+                tint = colors.labelPrimary,
+                modifier = Modifier.size(32.dp)
             )
         }
-        IconButton(onClick = onToggleRepeat) {
+        IconButton(
+            onClick = onToggleRepeat,
+            modifier = Modifier.size(48.dp).appleHoverFocus(CircleShape)
+        ) {
             Icon(
                 imageVector = if (isRepeat) YtmIcons.RepeatOne24 else YtmIcons.Repeat24,
                 contentDescription = "Repeat",
-                tint = if (isRepeat) SunoEmerald else SunoTextSubdued,
-                modifier = Modifier.size(24.dp)
+                tint = if (isRepeat) colors.accent else colors.labelSecondary,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -1455,67 +1481,71 @@ private fun DockedPanelTabsContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = KVSunoTheme.colors
+
     Column(modifier = modifier) {
-        // Tab bar
-        Row(
+        // Segmented Apple-style tab bar
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = colors.bgTertiary,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(bottom = 10.dp)
         ) {
-            listOf(
-                0 to "UP NEXT (${queue.size})",
-                1 to "LYRICS",
-                2 to "STYLE DNA"
-            ).forEach { (idx, title) ->
-                val active = selectedTab == idx
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) SunoEmeraldMuted else SunoTinted,
-                    border = BorderStroke(1.dp, if (active) SunoEmerald else SunoWhite08),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onSelectTab(idx) }
-                ) {
-                    Text(
-                        text = title,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (active) SunoEmerald else SunoTextSubdued,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                    )
+            Row(modifier = Modifier.padding(3.dp)) {
+                listOf(
+                    0 to "Up Next (${queue.size})",
+                    1 to "Lyrics",
+                    2 to "Style DNA"
+                ).forEach { (idx, title) ->
+                    val active = selectedTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (active) colors.bgSecondary else Color.Transparent)
+                            .clickable { onSelectTab(idx) }
+                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = title,
+                            style = KVSunoType.caption1.copy(
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = if (active) colors.labelPrimary else colors.labelSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
 
-        HorizontalDivider(thickness = 1.dp, color = SunoWhite08)
-
         when (selectedTab) {
             0 -> {
-                // Up Next Queue
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 8.dp)
+                    contentPadding = PaddingValues(vertical = 6.dp)
                 ) {
                     itemsIndexed(queue, key = { i, t -> "${t.id}_$i" }) { idx, qTrack ->
                         val isActive = idx == queueIndex || qTrack.id == track.id
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (isActive) SunoEmeraldMuted else Color.Transparent, RoundedCornerShape(10.dp))
+                                .background(if (isActive) colors.accentSoft else Color.Transparent, RoundedCornerShape(12.dp))
                         ) {
                             TrackListItem(
                                 track = qTrack,
                                 rankNumber = idx + 1,
                                 onTrackClick = { PlayerManager.playTrack(qTrack, queue) },
                                 onAddStyleToStudio = onAddStudioTag,
-                                queue = queue
+                                queue = queue,
+                                showDivider = idx < queue.lastIndex
                             )
                         }
                     }
@@ -1523,8 +1553,8 @@ private fun DockedPanelTabsContent(
                         item {
                             Text(
                                 text = "Queue is empty. Play a chart or search result to build your queue.",
-                                style = YtmSubtitle01,
-                                color = SunoTextMuted,
+                                style = KVSunoType.body,
+                                color = colors.labelSecondary,
                                 modifier = Modifier.padding(20.dp)
                             )
                         }
@@ -1533,25 +1563,22 @@ private fun DockedPanelTabsContent(
             }
 
             1 -> {
-                // Lyrics Stage with [Section Header] formatting + Copy Lyrics
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (lyrics.any { it.time > 0.0 }) "Synced Lyrics" else "Suno Song Lyrics",
-                            style = YtmTitle03,
-                            color = SunoTextPrimary
+                            text = if (lyrics.any { it.time > 0.0 }) "Synced Lyrics" else "Song Lyrics",
+                            style = KVSunoType.title3,
+                            color = colors.labelPrimary
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = SunoTinted,
-                                modifier = Modifier.clickable {
+                                onClick = {
                                     val copyText = if (lyrics.isNotEmpty()) {
                                         lyrics.joinToString("\n") { it.text }
                                     } else track.promptLyrics
@@ -1560,35 +1587,39 @@ private fun DockedPanelTabsContent(
                                         cm.setPrimaryClip(ClipData.newPlainText("Suno Lyrics", copyText))
                                         Toast.makeText(context, "Copied lyrics", Toast.LENGTH_SHORT).show()
                                     }
-                                }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.bgTertiary,
+                                modifier = Modifier.heightIn(min = 34.dp)
                             ) {
-                                Text(
-                                    text = "Copy",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SunoEmerald,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = "Copy",
+                                        style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.labelPrimary
+                                    )
+                                }
                             }
                             Surface(
+                                onClick = onOpenFullLyrics,
                                 shape = RoundedCornerShape(14.dp),
-                                color = SunoEmeraldMuted,
-                                modifier = Modifier.clickable(onClick = onOpenFullLyrics)
+                                color = colors.accentSoft,
+                                modifier = Modifier.heightIn(min = 34.dp)
                             ) {
-                                Text(
-                                    text = "Expand",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SunoEmerald,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = "Expand",
+                                        style = KVSunoType.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.accent
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (isLoadingLyrics) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = SunoEmerald, modifier = Modifier.size(28.dp))
+                            CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(28.dp))
                         }
                     } else if (lyrics.isEmpty()) {
                         Column(
@@ -1600,15 +1631,14 @@ private fun DockedPanelTabsContent(
                             if (track.promptLyrics.isNotBlank()) {
                                 Text(
                                     text = track.promptLyrics,
-                                    fontSize = 15.sp,
-                                    lineHeight = 23.sp,
-                                    color = SunoTextPrimary
+                                    style = KVSunoType.body,
+                                    color = colors.labelPrimary
                                 )
                             } else {
                                 Text(
                                     text = "Instrumental / no prompt lyrics published for this Suno generation.",
-                                    style = YtmSubtitle01,
-                                    color = SunoTextMuted
+                                    style = KVSunoType.body,
+                                    color = colors.labelSecondary
                                 )
                             }
                         }
@@ -1618,22 +1648,20 @@ private fun DockedPanelTabsContent(
                         val activeIdx = if (isSynced) lyrics.indexOfLast { it.time <= posSec } else -1
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 6.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             itemsIndexed(lyrics) { idx, line ->
                                 if (line.isSectionHeader) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = SunoEmeraldMuted,
-                                        border = BorderStroke(1.dp, SunoEmerald.copy(alpha = 0.4f)),
+                                        color = colors.accentSoft,
                                         modifier = Modifier.padding(top = 6.dp)
                                     ) {
                                         Text(
                                             text = line.text,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = SunoEmerald,
+                                            style = KVSunoType.monoCode.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.accent,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1641,14 +1669,12 @@ private fun DockedPanelTabsContent(
                                     val highlighted = isSynced && idx == activeIdx
                                     Text(
                                         text = line.text,
-                                        fontSize = if (highlighted) 18.sp else 15.sp,
-                                        fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal,
-                                        lineHeight = 24.sp,
+                                        style = if (highlighted) KVSunoType.title3 else KVSunoType.body,
                                         color = when {
-                                            highlighted -> SunoEmerald
-                                            isSynced && abs(idx - activeIdx) <= 2 -> SunoTextPrimary
-                                            isSynced -> SunoTextMuted
-                                            else -> SunoTextPrimary
+                                            highlighted -> colors.accent
+                                            isSynced && abs(idx - activeIdx) <= 2 -> colors.labelPrimary
+                                            isSynced -> colors.labelSecondary
+                                            else -> colors.labelPrimary
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1668,103 +1694,96 @@ private fun DockedPanelTabsContent(
             }
 
             else -> {
-                // Style DNA Inspector + Related Tracks
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = SunoElevated,
-                            border = BorderStroke(1.dp, SunoWhite08),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                        StudioSectionCard(contentPadding = 14.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Style DNA Inspector",
+                                    style = KVSunoType.title3,
+                                    color = colors.labelPrimary
+                                )
+                                Surface(
+                                    onClick = onLoadFullStyle,
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = colors.accent,
+                                    modifier = Modifier.heightIn(min = 34.dp)
                                 ) {
-                                    Text(
-                                        text = "Style DNA Inspector",
-                                        style = YtmTitle03,
-                                        color = SunoTextPrimary
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = SunoEmerald,
-                                        modifier = Modifier.clickable(onClick = onLoadFullStyle)
-                                    ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                         Text(
-                                            text = "+ Load Full Style",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = SunoPureBlack,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            text = "Load Full Style",
+                                            style = KVSunoType.caption2,
+                                            color = colors.onAccent
                                         )
                                     }
                                 }
+                            }
 
-                                Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                                val tags = track.styleTagList
-                                if (tags.isEmpty()) {
-                                    Text(
-                                        text = "No style descriptors recorded on this track.",
-                                        style = YtmSubtitle01,
-                                        color = SunoTextMuted
-                                    )
-                                } else {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        tags.forEach { tag ->
-                                            val alreadyInStudio = studioTags.any { it.equals(tag, ignoreCase = true) }
-                                            Surface(
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = if (alreadyInStudio) SunoEmeraldMuted else SunoTinted,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (alreadyInStudio) SunoEmerald else SunoWhite15
-                                                ),
-                                                modifier = Modifier.clickable { onAddStudioTag(tag) }
-                                            ) {
+                            val tags = track.styleTagList
+                            if (tags.isEmpty()) {
+                                Text(
+                                    text = "No style descriptors recorded on this track.",
+                                    style = KVSunoType.subheadline,
+                                    color = colors.labelSecondary
+                                )
+                            } else {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    tags.forEach { tag ->
+                                        val alreadyInStudio = studioTags.any { it.equals(tag, ignoreCase = true) }
+                                        Surface(
+                                            onClick = { onAddStudioTag(tag) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (alreadyInStudio) colors.accentSoft else colors.bgTertiary,
+                                            border = BorderStroke(
+                                                0.5.dp,
+                                                if (alreadyInStudio) colors.accent.copy(alpha = 0.5f) else colors.separator
+                                            ),
+                                            modifier = Modifier.heightIn(min = 34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)) {
                                                 Text(
                                                     text = if (alreadyInStudio) "✓ $tag" else "+ $tag",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = if (alreadyInStudio) SunoEmerald else SunoTextPrimary,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    style = KVSunoType.caption1,
+                                                    color = if (alreadyInStudio) colors.accent else colors.labelPrimary
                                                 )
                                             }
                                         }
                                     }
                                 }
+                            }
 
-                                if (!styleExplanation.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    HorizontalDivider(thickness = 1.dp, color = SunoWhite08)
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = styleExplanation,
-                                        fontSize = 12.sp,
-                                        lineHeight = 18.sp,
-                                        color = SunoTextSubdued
-                                    )
-                                }
+                            if (!styleExplanation.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = styleExplanation,
+                                    style = KVSunoType.footnote,
+                                    color = colors.labelSecondary
+                                )
                             }
                         }
                     }
 
                     item {
                         Text(
-                            text = "Similar Suno AI Tracks",
-                            style = YtmTitle03,
-                            color = SunoTextPrimary,
-                            modifier = Modifier.padding(top = 6.dp)
+                            text = "Similar Suno Tracks",
+                            style = KVSunoType.title3,
+                            color = colors.labelPrimary,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
 
@@ -1776,16 +1795,17 @@ private fun DockedPanelTabsContent(
                                     .padding(20.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = SunoEmerald, modifier = Modifier.size(24.dp))
+                                CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(24.dp))
                             }
                         }
                     } else {
-                        itemsIndexed(relatedTracks, key = { i, t -> "${t.id}_$i" }) { _, rel ->
+                        itemsIndexed(relatedTracks, key = { i, t -> "${t.id}_$i" }) { idx, rel ->
                             TrackListItem(
                                 track = rel,
                                 onTrackClick = { PlayerManager.playTrack(rel, relatedTracks) },
                                 onAddStyleToStudio = onAddStudioTag,
-                                queue = relatedTracks
+                                queue = relatedTracks,
+                                showDivider = idx < relatedTracks.lastIndex
                             )
                         }
                     }

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,30 +38,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.kvsuno.app.data.model.Track
 import com.kvsuno.app.player.PlayerManager
-import com.kvsuno.app.ui.theme.SunoBase
-import com.kvsuno.app.ui.theme.SunoElevated
-import com.kvsuno.app.ui.theme.SunoEmerald
-import com.kvsuno.app.ui.theme.SunoEmeraldMuted
-import com.kvsuno.app.ui.theme.SunoTextPrimary
-import com.kvsuno.app.ui.theme.SunoTextSubdued
-import com.kvsuno.app.ui.theme.SunoWhite10
-import com.kvsuno.app.ui.theme.SunoWhite15
-import com.kvsuno.app.ui.theme.YtmSubtitle01
-import com.kvsuno.app.ui.theme.YtmTitle02
+import com.kvsuno.app.ui.theme.KVSunoTheme
+import com.kvsuno.app.ui.theme.KVSunoType
 import kotlin.math.roundToInt
 
+/**
+ * Floating translucent MiniPlayer capsule (liquid-glass.md functional layer).
+ * On Phone & Foldable Portrait it hovers directly above the floating Tab Bar;
+ * on Tablet & Foldable Landscape it anchors cleanly at bottom-trailing.
+ */
 @Composable
 fun MiniPlayer(
     track: Track?,
@@ -73,6 +66,8 @@ fun MiniPlayer(
     isFloatingWide: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val colors = KVSunoTheme.colors
+
     AnimatedVisibility(
         visible = track != null,
         enter = slideInVertically(initialOffsetY = { it }),
@@ -89,30 +84,29 @@ fun MiniPlayer(
             label = "miniPlayerSwipeOffset"
         )
         val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+        val capsuleShape = RoundedCornerShape(20.dp)
 
-        Surface(
+        GlassSurface(
             modifier = Modifier
                 .then(
                     if (isFloatingWide) {
-                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        Modifier.widthIn(max = 540.dp).fillMaxWidth()
                     } else {
-                        Modifier.fillMaxWidth()
+                        Modifier.padding(horizontal = 14.dp).widthIn(max = 560.dp).fillMaxWidth()
                     }
                 )
-                .fillMaxWidth()
                 .height(64.dp)
+                .appleHoverFocus(capsuleShape)
                 .clickable { onClickExpand() },
-            shape = if (isFloatingWide) RoundedCornerShape(12.dp) else RoundedCornerShape(0.dp),
-            color = SunoElevated,
-            border = if (isFloatingWide) BorderStroke(1.dp, SunoWhite10) else null,
-            tonalElevation = 0.dp,
-            shadowElevation = if (isFloatingWide) 8.dp else 0.dp
+            shape = capsuleShape,
+            strong = true,
+            elevation = 12.dp
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 14.dp, end = 6.dp),
+                        .padding(start = 10.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -155,24 +149,13 @@ fun MiniPlayer(
                                 .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(SunoBase)
-                            ) {
-                                AsyncImage(
-                                    model = track.coverUrl,
-                                    contentDescription = track.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = 1.11f
-                                            scaleY = 1.11f
-                                        }
-                                )
-                            }
+                            AcousticArtwork(
+                                imageUrl = track.coverUrl,
+                                title = track.title,
+                                seedKey = track.id,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.size(44.dp)
+                            )
 
                             Spacer(modifier = Modifier.width(12.dp))
 
@@ -183,15 +166,15 @@ fun MiniPlayer(
                             ) {
                                 Text(
                                     text = track.title,
-                                    style = YtmTitle02,
-                                    color = if (isPlaying) SunoEmerald else SunoTextPrimary,
+                                    style = KVSunoType.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (isPlaying) colors.accent else colors.labelPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = track.displayArtistHandle,
-                                    style = YtmSubtitle01,
-                                    color = SunoTextSubdued,
+                                    style = KVSunoType.caption1,
+                                    color = colors.labelSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -199,21 +182,20 @@ fun MiniPlayer(
 
                             if (isFloatingWide && track.primaryGenreTag.isNotBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = SunoEmeraldMuted,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.accentSoft,
                                     modifier = Modifier
-                                        .widthIn(max = 112.dp)
-                                        .padding(end = 8.dp)
+                                        .widthIn(max = 120.dp)
+                                        .padding(end = 6.dp)
                                 ) {
                                     Text(
                                         text = track.primaryGenreTag,
-                                        color = SunoEmerald,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = KVSunoType.caption2,
+                                        color = colors.accent,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -221,42 +203,49 @@ fun MiniPlayer(
                     }
 
                     IconButton(
-                        onClick = onSkipNext,
-                        modifier = Modifier.size(44.dp)
+                        onClick = onTogglePlay,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .appleHoverFocus(CircleShape)
                     ) {
                         Icon(
-                            imageVector = YtmIcons.SkipNext24,
-                            contentDescription = "Next track",
-                            tint = SunoTextPrimary,
+                            imageVector = if (isPlaying) YtmIcons.Pause24 else YtmIcons.Play24,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = colors.labelPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
                     IconButton(
-                        onClick = onTogglePlay,
-                        modifier = Modifier.size(44.dp)
+                        onClick = onSkipNext,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .appleHoverFocus(CircleShape)
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) YtmIcons.Pause24 else YtmIcons.Play24,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = SunoEmerald,
-                            modifier = Modifier.size(24.dp)
+                            imageVector = YtmIcons.SkipNext24,
+                            contentDescription = "Next track",
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
+                // Hairline playback progress cleanly inset inside the rounded capsule
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 3.dp)
                         .height(2.dp)
-                        .background(SunoWhite15)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(colors.separator)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(fraction = progressFraction.coerceIn(0f, 1f))
-                            .background(SunoEmerald)
+                            .background(colors.accent)
                     )
                 }
             }
