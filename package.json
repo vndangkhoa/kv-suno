@@ -1,7 +1,7 @@
 {
   "name": "kv-suno",
-  "version": "2.0.3",
-  "description": "KV Suno — AI Music Streaming & Prompt Studio (Spotify Encore Web Player & PWA Edition)",
+  "version": "2.0.7",
+  "description": "KV Suno — AI Music Streaming & Prompt Studio (Apple HIG Studio Craft Web Player & PWA Edition)",
   "type": "module",
   "main": "server/index.js",
   "scripts": {

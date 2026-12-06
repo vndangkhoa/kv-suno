@@ -652,9 +652,9 @@ function ensureScopedZenTabsStyles() {
       text-transform: uppercase;
       align-self: flex-start;
     }
-    .kv-podium-card.podium-1 .kv-podium-medal { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
-    .kv-podium-card.podium-2 .kv-podium-medal { background: rgba(203, 213, 225, 0.18); color: #e2e8f0; }
-    .kv-podium-card.podium-3 .kv-podium-medal { background: rgba(217, 119, 6, 0.22); color: #fb923c; }
+    .kv-podium-card.podium-1 .kv-podium-medal { background: rgba(245, 158, 11, 0.22); color: var(--kv-gold, #fbbf24); }
+    .kv-podium-card.podium-2 .kv-podium-medal { background: rgba(148, 163, 184, 0.20); color: var(--kv-label-primary, #e2e8f0); }
+    .kv-podium-card.podium-3 .kv-podium-medal { background: rgba(217, 119, 6, 0.22); color: var(--kv-gold, #fb923c); }
     .kv-podium-top-row {
       display: flex;
       align-items: center;
@@ -666,13 +666,13 @@ function ensureScopedZenTabsStyles() {
       height: 44px;
       border-radius: 50%;
       overflow: hidden;
-      background: #242424;
+      background: var(--kv-surface-secondary, #242424);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
       font-size: 16px;
-      color: #fff;
+      color: var(--kv-label-primary, #fff);
       flex-shrink: 0;
     }
     .kv-podium-avatar img {
@@ -684,11 +684,11 @@ function ensureScopedZenTabsStyles() {
     .kv-podium-play-btn {
       margin-top: auto;
       width: 100%;
-      height: 28px;
+      height: 30px;
       border-radius: 9999px;
       border: none;
-      background: rgba(30, 215, 96, 0.16);
-      color: #1ed760;
+      background: var(--kv-accent-tint, rgba(30, 215, 96, 0.16));
+      color: var(--kv-accent, #1ed760);
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
@@ -699,26 +699,26 @@ function ensureScopedZenTabsStyles() {
       transition: background-color 0.15s ease, color 0.15s ease;
     }
     .kv-podium-play-btn:hover {
-      background: #1ed760;
-      color: #000000;
+      background: var(--kv-accent, #1ed760);
+      color: var(--kv-on-accent, #000000);
     }
     .kv-creator-rank-card.highlight-pulse {
-      box-shadow: 0 0 0 2px #1ed760;
+      box-shadow: 0 0 0 2px var(--kv-accent, #1ed760);
     }
     .kv-mini-chart-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: #8e8e8e;
+      letter-spacing: 0.06em;
+      color: var(--kv-label-tertiary, #8e8e8e);
       padding: 0 2px 4px;
     }
     .kv-mini-load-trigger {
-      color: #1ed760;
-      font-size: 10.5px;
+      color: var(--kv-accent, #1ed760);
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -726,18 +726,18 @@ function ensureScopedZenTabsStyles() {
       text-decoration: underline;
     }
     .kv-creator-mini-row.kv-sp-active-card {
-      background-color: rgba(30, 215, 96, 0.14);
+      background-color: var(--kv-accent-tint, rgba(30, 215, 96, 0.14));
     }
     .kv-creator-mini-row.kv-sp-active-card .kv-mini-song-title {
-      color: #1ed760 !important;
+      color: var(--kv-accent, #1ed760) !important;
     }
     .kv-mini-song-play {
-      width: 26px;
-      height: 26px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       border: none;
-      background: rgba(30, 215, 96, 0.16);
-      color: #1ed760;
+      background: var(--kv-accent-tint, rgba(30, 215, 96, 0.16));
+      color: var(--kv-accent, #1ed760);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -747,15 +747,15 @@ function ensureScopedZenTabsStyles() {
     }
     .kv-creator-mini-row:hover .kv-mini-song-play,
     .kv-creator-mini-row.kv-sp-active-card .kv-mini-song-play {
-      background: #1ed760;
-      color: #000000;
+      background: var(--kv-accent, #1ed760);
+      color: var(--kv-on-accent, #000000);
     }
     .kv-zen-select {
       height: 32px;
       padding: 0 12px;
       border-radius: 9999px;
-      background: #1f1f1f;
-      color: #ffffff;
+      background: var(--kv-surface-secondary, #1f1f1f);
+      color: var(--kv-label-primary, #ffffff);
       border: none;
       font-size: 12px;
       font-weight: 700;
@@ -774,8 +774,8 @@ function ensureScopedZenTabsStyles() {
       .kv-songs-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .kv-song-grid-card {
-      background: #181818;
-      border-radius: 10px;
+      background: var(--kv-surface-card, #181818);
+      border-radius: 14px;
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -784,16 +784,16 @@ function ensureScopedZenTabsStyles() {
       transition: background-color 0.18s ease, transform 0.18s ease;
     }
     .kv-song-grid-card:hover {
-      background: #242424;
+      background: var(--kv-surface-secondary, #242424);
       transform: translateY(-2px);
     }
     .kv-song-grid-art {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
-      background: #121212;
+      background: var(--kv-surface-secondary, #121212);
     }
     .kv-song-grid-art img {
       width: 100%;
@@ -1412,11 +1412,11 @@ function renderCreatorsView(targetEl = null) {
                     }
                   </div>
                   <div style="min-width:0;flex:1;text-align:left;">
-                    <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(cr.display_name)}">${escapeHtml(cr.display_name)}</div>
-                    <div style="font-size:11px;color:#b3b3b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(cr.username)}</div>
+                    <div style="font-size:13px;font-weight:800;color:var(--kv-label-primary, #fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(cr.display_name)}">${escapeHtml(cr.display_name)}</div>
+                    <div style="font-size:11px;color:var(--kv-label-secondary, #b3b3b3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(cr.username)}</div>
                   </div>
                 </div>
-                <div style="font-size:11.5px;font-weight:700;color:#1ed760;font-variant-numeric:tabular-nums;">
+                <div style="font-size:11.5px;font-weight:700;color:var(--kv-accent, #1ed760);font-variant-numeric:tabular-nums;">
                   🎧 ${formatCompactCount(cr.total_plays)} • ${cr.tracks_count} tracks
                 </div>
                 <button type="button" class="kv-podium-play-btn" data-podium-play="${escapeHtml(cr.username)}" title="Play #1 Hit: ${escapeHtml(topHit?.title || '')}">
@@ -1482,8 +1482,8 @@ function renderCreatorsView(targetEl = null) {
     <section id="kv-zen-creators-grid">
       ${
         rankedCreators.length === 0
-          ? `<div style="grid-column: 1 / -1; padding: 40px 24px; text-align: center; background: #181818; border-radius: 12px; color: #b3b3b3;">
-               <p style="font-size: 15px; font-weight: 700; color: #fff; margin: 0 0 8px;">No matching creators found</p>
+          ? `<div style="grid-column: 1 / -1; padding: 40px 24px; text-align: center; background: var(--kv-surface-card, #181818); border-radius: 16px; color: var(--kv-label-secondary, #b3b3b3);">
+               <p style="font-size: 15px; font-weight: 700; color: var(--kv-label-primary, #fff); margin: 0 0 8px;">No matching creators found</p>
                <p style="font-size: 13px; margin: 0 0 14px;">Try clearing your search filter or switching to All Styles.</p>
                <button type="button" class="kv-sp-pill-btn primary" id="kv-creators-reset-filters">Reset Filters</button>
              </div>`
@@ -1514,13 +1514,13 @@ function renderCreatorsView(targetEl = null) {
                             <h3 class="kv-creator-display-name" title="${escapeHtml(cr.display_name)}">${escapeHtml(cr.display_name)}</h3>
                             ${cr.verified ? `<span title="Verified Suno Creator" style="flex-shrink:0;display:inline-flex;">${ZEN_ICONS.verified}</span>` : ''}
                           </div>
-                          <span style="font-size:12px;font-weight:800;color:#1ed760;font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0;">
+                          <span style="font-size:12px;font-weight:800;color:var(--kv-accent, #1ed760);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0;">
                             🎧 ${formatCompactCount(cr.total_plays)}
                           </span>
                         </div>
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                           <span class="kv-creator-handle-sub">@${escapeHtml(cr.username)}</span>
-                          <span style="font-size:11px;font-weight:600;color:#8e8e8e;font-variant-numeric:tabular-nums;white-space:nowrap;">
+                          <span style="font-size:11px;font-weight:600;color:var(--kv-label-tertiary, #8e8e8e);font-variant-numeric:tabular-nums;white-space:nowrap;">
                             ${(cr.tracks_count || 0).toLocaleString('en-US')} tracks
                           </span>
                         </div>
@@ -1552,14 +1552,14 @@ function renderCreatorsView(targetEl = null) {
                               data-mini-creator="${escapeHtml(cr.username)}"
                               data-mini-song-idx="${sIdx}"
                             >
-                              <span style="width:20px;font-size:11px;font-weight:800;color:#8e8e8e;font-variant-numeric:tabular-nums;">#${sIdx + 1}</span>
+                              <span style="width:20px;font-size:11px;font-weight:800;color:var(--kv-label-tertiary, #8e8e8e);font-variant-numeric:tabular-nums;">#${sIdx + 1}</span>
                               <div class="kv-creator-mini-cover" style="width:36px;height:36px;">
                                 <img src="${escapeHtml(song.image_url)}" alt="${escapeHtml(song.title)}" loading="lazy" onerror="this.src='/icon.svg';this.classList.add('kv-is-fallback-icon');" />
                               </div>
                               <div style="min-width:0;flex:1;">
-                                <div class="kv-mini-song-title" style="font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</div>
+                                <div class="kv-mini-song-title" style="font-size:12.5px;font-weight:700;color:var(--kv-label-primary, #fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</div>
                               </div>
-                              <span style="font-size:11px;font-weight:600;color:#b3b3b3;font-variant-numeric:tabular-nums;flex-shrink:0;">🎧 ${(song.play_count || 0).toLocaleString('en-US')}</span>
+                              <span style="font-size:11px;font-weight:600;color:var(--kv-label-secondary, #b3b3b3);font-variant-numeric:tabular-nums;flex-shrink:0;">🎧 ${(song.play_count || 0).toLocaleString('en-US')}</span>
                               <button
                                 type="button"
                                 class="kv-mini-song-play kv-sp-card-play-fab"
@@ -1812,9 +1812,9 @@ function renderSongsView(targetEl = null) {
         <div class="kv-zen-hero-badge">OFFICIAL SUNO CHART • LIVE STREAMING</div>
         <h1 class="kv-zen-hero-title">Hot &amp; Most Played Songs</h1>
         <p class="kv-zen-hero-sub">
-          <strong style="color:#1ed760;">🎧 ${totalChartPlays.toLocaleString('en-US')} Total Chart Streams</strong>
-          • Mode: <strong style="color:#fff;">${escapeHtml(sortLabels[state.songSort] || 'Hot & Trending')}</strong>
-          ${topSong ? `• #1 Song: <strong style="color:#fbbf24;">"${escapeHtml(topSong.title)}"</strong> by <span style="color:#fff;">@${escapeHtml(topSong.handle)}</span>` : ''}
+          <strong style="color:var(--kv-accent, #1ed760);">🎧 ${totalChartPlays.toLocaleString('en-US')} Total Chart Streams</strong>
+          • Mode: <strong style="color:var(--kv-label-primary, #fff);">${escapeHtml(sortLabels[state.songSort] || 'Hot & Trending')}</strong>
+          ${topSong ? `• #1 Song: <strong style="color:var(--kv-gold, #fbbf24);">"${escapeHtml(topSong.title)}"</strong> by <span style="color:var(--kv-label-primary, #fff);">@${escapeHtml(topSong.handle)}</span>` : ''}
         </p>
         <div class="kv-zen-hero-actions">
           <button type="button" class="kv-sp-pill-btn primary" id="kv-songs-play-all-btn">
@@ -1835,11 +1835,11 @@ function renderSongsView(targetEl = null) {
                 <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" onerror="this.src='/icon.svg';this.classList.add('kv-is-fallback-icon');" />
               </div>
               <div style="min-width:0;flex:1;">
-                <div style="font-size:10px;font-weight:800;color:${idx === 0 ? '#f59e0b' : '#1ed760'};letter-spacing:0.05em;">
+                <div style="font-size:11px;font-weight:800;color:${idx === 0 ? 'var(--kv-gold, #f59e0b)' : 'var(--kv-accent, #1ed760)'};letter-spacing:0.05em;">
                   ${idx === 0 ? '👑 #1 HOT SONG' : `#${idx + 1} CHART HIT`}
                 </div>
-                <div style="font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.title)}</div>
-                <div style="font-size:11px;color:#b3b3b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(s.handle)} • 🎧 ${formatCompactCount(s.play_count)}</div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--kv-label-primary, #fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.title)}</div>
+                <div style="font-size:11px;color:var(--kv-label-secondary, #b3b3b3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(s.handle)} • 🎧 ${formatCompactCount(s.play_count)}</div>
               </div>
             </div>
           `
@@ -1923,8 +1923,8 @@ function renderSongsView(targetEl = null) {
     <section id="kv-zen-songs-content">
       ${
         chartSongs.length === 0
-          ? `<div style="padding: 40px 24px; text-align: center; background: #181818; border-radius: 12px; color: #b3b3b3;">
-               <p style="font-size: 15px; font-weight: 700; color: #fff; margin: 0 0 8px;">No songs match your current filters</p>
+          ? `<div style="padding: 40px 24px; text-align: center; background: var(--kv-surface-card, #181818); border-radius: 16px; color: var(--kv-label-secondary, #b3b3b3);">
+               <p style="font-size: 15px; font-weight: 700; color: var(--kv-label-primary, #fff); margin: 0 0 8px;">No songs match your current filters</p>
                <p style="font-size: 13px; margin: 0 0 14px;">Reset creator, genre, or search filters to view the full chart.</p>
                <button type="button" class="kv-sp-pill-btn primary" id="kv-songs-reset-filters">Show All Chart Songs</button>
              </div>`
@@ -2074,9 +2074,9 @@ function renderSongsGridMarkup(chartSongs, activeTrackId, isPlaying) {
                 </button>
               </div>
               <div class="kv-song-title-text" style="max-width: 100%;" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</div>
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: #b3b3b3;">
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--kv-label-secondary, #b3b3b3);">
                 <span role="button" tabindex="0" class="kv-song-artist-link" data-song-creator-jump="${escapeHtml(song.handle)}">@${escapeHtml(song.handle)}</span>
-                <span style="color: #1ed760; font-weight: 700; font-variant-numeric: tabular-nums;">🎧 ${(song.play_count || 0).toLocaleString('en-US')}</span>
+                <span style="color: var(--kv-accent, #1ed760); font-weight: 700; font-variant-numeric: tabular-nums;">🎧 ${(song.play_count || 0).toLocaleString('en-US')}</span>
               </div>
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 6px;">
                 <span class="kv-creator-style-pill" style="max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(tag1)}</span>

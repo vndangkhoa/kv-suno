@@ -1152,9 +1152,9 @@ class KvMusicPlayer {
     document.getElementById('kv-btn-lyrics-toggle')?.classList.toggle('active', shouldOpen);
     document.getElementById('kv-sp-mobile-backdrop')?.classList.toggle('active', shouldOpen);
 
-    if (shouldOpen && window.innerWidth > 1023) {
-      const lyricsBox = document.getElementById('kv-sp-np-lyrics');
-      lyricsBox?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (shouldOpen) {
+      const rightBody = document.getElementById('kv-sp-right-body');
+      if (rightBody) rightBody.scrollTop = 0;
     }
   }
 
@@ -2218,7 +2218,7 @@ function mountSpotifyAppShell() {
   `;
 
   // 2. 3-Pane Workspace
-  const isDesktopWide = window.innerWidth >= 1100;
+  const isDesktopWide = window.innerWidth >= 1200;
   const workspace = document.createElement('div');
   workspace.id = 'kv-sp-workspace';
   if (!isDesktopWide) {
@@ -2466,7 +2466,7 @@ function mountSpotifyAppShell() {
   mobileNav.innerHTML = `
     <button type="button" class="kv-mobile-nav-item active" data-zen-mode="songs">
       <span class="kv-mobile-nav-icon">${SP_ICONS.flame}</span>
-      <span class="kv-mobile-nav-label">Hot Songs</span>
+      <span class="kv-mobile-nav-label">Songs</span>
     </button>
     <button type="button" class="kv-mobile-nav-item" data-zen-mode="creators">
       <span class="kv-mobile-nav-icon">${SP_ICONS.crown}</span>
@@ -2841,8 +2841,8 @@ function ensureShowcaseRichSections() {
               ${cr.name.replace(/[^a-zA-Z0-9À-ỹ]/g, '').charAt(0).toUpperCase() || 'S'}
             </div>
             <div style="min-width: 0; flex: 1; text-align: left;">
-              <div style="font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cr.name}</div>
-              <div style="font-size: 11px; color: var(--sp-text-subdued); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@${cr.handle} • ${cr.style}</div>
+              <div style="font-size: 13px; font-weight: 700; color: var(--kv-label-primary, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cr.name}</div>
+              <div style="font-size: 11px; color: var(--kv-label-secondary, var(--sp-text-subdued)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@${cr.handle} • ${cr.style}</div>
             </div>
             <span class="kv-sp-creator-count">${cr.count} tracks</span>
           </button>
@@ -3354,7 +3354,138 @@ window.addEventListener('beforeinstallprompt', e => {
   }
 });
 
+function syncViewportFormFactor() {
+  const root = document.documentElement;
+  const w = window.innerWidth || 1280;
+  const h = window.innerHeight || 800;
+
+  let isDualHinge = false;
+  try {
+    isDualHinge = window.matchMedia('(horizontal-viewport-segments: 2)').matches;
+  } catch (e) {}
+
+  let formFactor = 'desktop';
+  if (w <= 639) {
+    formFactor = 'mobile';
+  } else if (w <= 839) {
+    formFactor = 'foldable-portrait';
+  } else if (isDualHinge || (w < 960 && h < 820 && w > h)) {
+    formFactor = 'foldable-book';
+  } else if (w <= 1199) {
+    formFactor = 'tablet';
+  } else {
+    formFactor = 'desktop';
+  }
+
+  root.setAttribute('data-kv-form-factor', formFactor);
+
+  // Sync PWA standalone / window-controls-overlay status
+  let isPwaStandalone = false;
+  try {
+    isPwaStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+      window.navigator.standalone === true;
+  } catch (e) {}
+  root.setAttribute('data-kv-pwa', isPwaStandalone ? 'standalone' : 'browser');
+
+  // Auto-collapse or expand right inspector cleanly across form-factor boundary crossings
+  const ws = document.getElementById('kv-sp-workspace');
+  if (ws && syncViewportFormFactor._lastFactor !== formFactor) {
+    const prevFactor = syncViewportFormFactor._lastFactor;
+    syncViewportFormFactor._lastFactor = formFactor;
+    if (formFactor !== 'desktop' && prevFactor === 'desktop') {
+      window.kvPlayer?.toggleLyrics(false);
+    } else if (formFactor === 'desktop' && prevFactor && prevFactor !== 'desktop') {
+      window.kvPlayer?.toggleLyrics(true);
+    }
+  } else {
+    syncViewportFormFactor._lastFactor = formFactor;
+  }
+
+  // Sync fallback <meta name="theme-color"> for browsers without media attribute support
+  try {
+    const isLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+    let fallbackMeta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!fallbackMeta) {
+      fallbackMeta = document.createElement('meta');
+      fallbackMeta.setAttribute('name', 'theme-color');
+      document.head?.appendChild(fallbackMeta);
+    }
+    fallbackMeta.setAttribute('content', isLight ? '#F5F5F7' : '#0B0D10');
+  } catch (e) {}
+}
+
+function setupDesktopKeyboardShortcuts() {
+  if (window._kvAppleShortcutsBound) return;
+  window._kvAppleShortcutsBound = true;
+
+  const modeOrder = ['songs', 'creators', 'discover', 'studio', 'wiki', 'liked'];
+  document.addEventListener('keydown', e => {
+    const target = e.target;
+    const isTyping =
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable);
+
+    const mod = e.metaKey || e.ctrlKey;
+
+    if (e.key === 'Escape') {
+      document.getElementById('kv-sp-tools-dropdown')?.classList.remove('open');
+      const ws = document.getElementById('kv-sp-workspace');
+      const factor = document.documentElement.getAttribute('data-kv-form-factor') || 'desktop';
+      if (ws && !ws.classList.contains('right-closed') && factor !== 'desktop') {
+        window.kvPlayer?.toggleLyrics(false);
+      }
+      const dock = document.getElementById('kv-suno-embed-dock');
+      if (dock && dock.classList.contains('open') && !dock.classList.contains('minimized')) {
+        window.kvPlayer?.toggleEmbedDock(true);
+      }
+      return;
+    }
+
+    if ((mod && e.key.toLowerCase() === 'k') || (!isTyping && e.key === '/')) {
+      e.preventDefault();
+      document.getElementById('kv-sp-search-input')?.focus();
+      return;
+    }
+
+    if (mod && e.key === '\\') {
+      e.preventDefault();
+      document.getElementById('kv-sp-workspace')?.classList.toggle('left-collapsed');
+      return;
+    }
+
+    if (mod && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      window.kvPlayer?.toggleLyrics();
+      return;
+    }
+
+    if (mod && !e.shiftKey && !e.altKey) {
+      const idx = parseInt(e.key, 10);
+      if (idx >= 1 && idx <= 6) {
+        e.preventDefault();
+        switchZenMode(modeOrder[idx - 1]);
+      }
+    }
+  });
+}
+
 function initAll() {
+  syncViewportFormFactor();
+  if (!window._kvViewportFormFactorBound) {
+    window._kvViewportFormFactorBound = true;
+    window.addEventListener('resize', syncViewportFormFactor);
+    try {
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', syncViewportFormFactor);
+      window.matchMedia('(display-mode: standalone)').addEventListener('change', syncViewportFormFactor);
+      window.matchMedia('(horizontal-viewport-segments: 2)').addEventListener('change', syncViewportFormFactor);
+    } catch (e) {}
+  }
+  setupDesktopKeyboardShortcuts();
   runAllEnhancements();
   mountBottomPlayer();
   window.kvPlayer?.preloadDefaultShowcase();

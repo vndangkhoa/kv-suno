@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.7] - 2026-12-06
+
+### ✨ Apple HIG & Studio Craft Web App + PWA Edition (`public/`)
+- **Automatic Light & Dark Appearance (`apple-hig.css`)**:
+  - Full semantic Light (`#F5F5F7` canvas, `#FFFFFF` elevated cards, `#0E8A3E` accent) and Dark (`#0B0D10` obsidian canvas, `#14171C`/`#171B21` elevated surfaces, `#24D166` accent) support across all native Zen views (`Songs`, `Creators`, `Liked Songs`, `Now Playing DNA & Lyrics`), React tabs (`Discover`, `Prompt Studio`, `Sound Wiki`), and modals.
+  - Strict two-layer Liquid Glass discipline: translucent frosted glass exclusively on floating functional chrome (topbar, floating capsule bottom nav, floating capsule mini-player, embed dock, tools popover, and slide-up/slide-over Inspector drawers).
+- **Adaptive Layouts Across Mobile, Foldable Phone, Tablet & Desktop + PWA**:
+  - *Mobile (`<= 639px`)*: Floating Liquid Glass capsule bottom nav (`5` tabs) and capsule Mini-Player with inset progress track + scroll-edge fade.
+  - *Foldable Portrait (`640–839px`) & Book (`840–959px` / dual-segment)*: Left navigation rail (`76px`), 2-column song & creator grids, hinge-constrained floating capsule Mini-Player, and slide-over glass Inspector.
+  - *Tablet (`840–1199px`)*: Collapsible left sidebar, 3-column cover grids, floating capsule transport bar, and 360px overlay Inspector drawer.
+  - *Desktop (`>= 1200px`)*: 3-pane Studio Craft workspace with PWA `window-controls-overlay` header support and keyboard shortcuts (`⌘/Ctrl+K`, `/`, `⌘/Ctrl+1..6`, `⌘/Ctrl+\`, `⌘/Ctrl+I`, `Esc`).
+- **PWA Manifest & Service Worker (`v8.0`)**:
+  - Added `launch_handler: { client_mode: "focus-existing" }`, `Sound Wiki` shortcut, adaptive `theme-color` metadata, and SW pre-caching for `apple-hig.css`.
+
+---
+
+## [2.0.6] - 2026-12-06
+
+### 📱 Android App — Apple Design Skill Adaptive UI (`android-app/`)
+- Redesigned all Jetpack Compose screens, floating capsule chrome, Light & Dark WCAG AA palettes, Foldable Portrait/Book/Tabletop layouts, Tablet sidebar, and Desktop 3-pane workspace with visual QC verification (`v2.0.6`).
+
+---
+
 ## [2.0.3] - 2026-11-21
 
 ### 📱 Native Android App (Phone, Foldable Tabletop/Book & Tablet Edition)

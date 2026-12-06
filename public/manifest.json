@@ -7,9 +7,12 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0B0D10",
+  "theme_color": "#0B0D10",
   "lang": "vi",
   "categories": ["music", "entertainment", "multimedia", "productivity"],
   "prefer_related_applications": false,
@@ -155,6 +158,13 @@
       "short_name": "Studio",
       "description": "Compose Suno AI Style Prompts & Lyrics",
       "url": "/?mode=studio",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Sound Wiki & Masterclasses",
+      "short_name": "Wiki",
+      "description": "Browse Genres, Instruments, SFX & 55 Production Masterclasses",
+      "url": "/?mode=wiki",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
